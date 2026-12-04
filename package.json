@@ -58,6 +58,7 @@
     "mysql2": "^3.24.4",
     "pdfjs-dist": "^6.5.438",
     "pdfmake": "^0.3.11",
+    "rate-limiter-flexible": "^11.6.2",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-hook-form": "^7.88.0",

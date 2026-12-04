@@ -1048,3 +1048,35 @@ Le point de santé HTTPS répond également en 200, avec certificat vérifié et
 
 Les empreintes des données métier concordent aussi après la consultation Chromium.
 Le journal du nouveau serveur compte zéro erreur 1054 pendant ces contrôles.
+
+## Alertes GitHub Code Scanning du 4 décembre 2026
+
+La passation et Graphify ont été consultés à partir de `7d980e8`. GitHub
+signale 31 alertes CodeQL ouvertes sur `main`. Le limiteur API par IP couvre
+déjà 28 des emplacements signalés, mais le modèle CodeQL ne reconnaît pas
+son implémentation locale. La route de secours du frontend sert le fichier
+HTML sans limite dédiée. Les deux autres alertes portent sur la vérification
+TLS des requêtes dans le test HTTPS des paramètres.
+
+Les requêtes de test HTTPS valident désormais le certificat de recette et
+l’adresse `127.0.0.1`. La vérification TypeScript du script, Oxlint et les sept
+groupes unitaires des paramètres passent. Sur un serveur local, les deux
+requêtes établissent une session TLS vérifiée et un certificat hors confiance
+ou d’identité différente est refusé.
+
+Le compteur API utilise désormais `RateLimiterMemory` de
+`rate-limiter-flexible`, modélisé par CodeQL. Les réglages du plafond et de
+la durée restent appliqués à chaud. La réponse 429, `Retry-After` et les
+en-têtes de quota conservent leur format. La route de secours du frontend
+dispose d’un quota indépendant de 100 requêtes par IP sur 15 minutes. Les
+requêtes API inconnues rejoignent la réponse JSON 404 et les fichiers
+statiques sont servis avant le limiteur du frontend.
+
+Sur Express avec le build de production, les routes API directes et les
+sous-routeurs partagent le même quota. Chaque compteur répond 429 à son
+propre plafond. Le HTML et le JavaScript statiques restent accessibles.
+Le build, Oxlint, TypeScript et `test:errors` passent, ainsi que les sept
+groupes unitaires et les neuf groupes d’intégration de `test:parametres`.
+MariaDB 11.4.5 jetable a servi aux 136 contrôles API et aux 59 contrôles de
+sécurité. La recette HTTPS confirme la redirection 308 et la lecture de
+l’API avec vérification du certificat.

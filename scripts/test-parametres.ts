@@ -138,12 +138,18 @@ try {
   equal((await call('/auth/configuration')).status, 200)
   pass('Turnstile ne peut pas être activé sans vérification réussie')
 
-  const probe = createServer().listen(0, '127.0.0.1')
+  const loopbackAddress = '127.0.0.1'
+  const probe = createServer().listen(0, loopbackAddress)
   await new Promise<void>((resolve) => probe.once('listening', resolve))
   const address = probe.address(); ok(address && typeof address !== 'string')
   const httpsPort = address.port
   await new Promise<void>((resolve) => probe.close(() => resolve()))
-  const cert = await selfsigned.generate([{ name: 'commonName', value: 'localhost' }], { keySize: 2048 })
+  const publicOrigin = `https://${loopbackAddress}:${httpsPort}`
+  const cert = await selfsigned.generate([{ name: 'commonName', value: loopbackAddress }], {
+    keySize: 2048,
+    extensions: [{ name: 'subjectAltName', altNames: [{ type: 7, ip: loopbackAddress }] }],
+  })
+  const httpsOptions = { ca: cert.cert, rejectUnauthorized: true }
   const tls = { enabled: true, port: httpsPort, httpMode: 'serve', publicOrigin: '', certificatePem: cert.cert, privateKeyPem: cert.private }
   equal((await call('/parametres/https', admin, 'PUT', tls)).status, 200)
   equal((await call('/parametres/https', admin, 'PUT', { ...tls, privateKeyPem: 'invalid' })).status, 422)
@@ -154,7 +160,7 @@ try {
   equal(settings.api.maxRequests, 400); equal(settings.login.maxAttempts, 20)
   equal(settings.https.active, true); equal(settings.https.restartRequired, false)
   const httpsStatus = await new Promise<number>((resolve, reject) => {
-    httpsGet(`https://127.0.0.1:${httpsPort}/parametres/categories`, { rejectUnauthorized: false }, (response) => { response.resume(); resolve(response.statusCode ?? 0) }).on('error', reject)
+    httpsGet(`${publicOrigin}/parametres/categories`, httpsOptions, (response) => { response.resume(); resolve(response.statusCode ?? 0) }).on('error', reject)
   })
   equal(httpsStatus, 200)
   pass('Persistance après redémarrage, certificat valide activé et frontend servi en HTTPS')
@@ -165,14 +171,13 @@ try {
   }
 
   const redirectSession = await login('marie.laurent@autostrass.fr')
-  const publicOrigin = `https://127.0.0.1:${httpsPort}`
   equal((await call('/parametres/https', redirectSession, 'PUT', { ...tls, httpMode: 'redirect', publicOrigin })).status, 200)
   await environment.restartApi({ expectHttpRedirect: true })
   const redirected = await fetch(`${baseUrl}/parametres/categories?origine=test`, { redirect: 'manual' })
   equal(redirected.status, 308)
   equal(redirected.headers.get('location'), `${publicOrigin}/parametres/categories?origine=test`)
   const health = await new Promise<{ database: string }>((resolve, reject) => {
-    httpsGet(`${publicOrigin}/api/health`, { rejectUnauthorized: false }, (response) => {
+    httpsGet(`${publicOrigin}/api/health`, httpsOptions, (response) => {
       let body = ''
       response.on('data', (chunk) => { body += chunk })
       response.on('end', () => { try { resolve(JSON.parse(body)) } catch (error) { reject(error) } })

@@ -18,7 +18,7 @@ import { requireCsrf } from './middleware/csrf.js'
 import { rateLimit } from './middleware/rateLimit.js'
 import { pool } from './db/client.js'
 import { createSettingsRouter } from './middleware/settingsRoutes.js'
-import { startupSettings } from './services/settingsStore.js'
+import { getSettings, startupSettings } from './services/settingsStore.js'
 import { validateCertificate } from './services/httpsSettings.js'
 import { createReferentielSettingsRouter } from './middleware/referentielSettingsRoutes.js'
 import { createInventaireRouter } from './middleware/inventaireRoutes.js'
@@ -38,11 +38,14 @@ app.use(express.json({ limit: '1mb' }))
 // figer les premières réponses, y compris les 404 et les erreurs.
 app.use(securityHeaders)
 
-// Rate limiting global sur l'API : 100 requêtes / 15 min par IP.
-// Appliqué AVANT les routes d'authentification (qui ont leur propre limite plus stricte).
+// Quota API par IP appliqué avant les routes et leurs contrôles d'authentification.
 // Les suites d'intégration dépassent 100 appels sur leur API jetable.
 // Seul NODE_ENV=test relève ce plafond global ; les limites d'auth restent actives.
-app.use('/api', rateLimit(false, process.env.NODE_ENV === 'test' ? 1000 : undefined))
+const apiTestLimit = process.env.NODE_ENV === 'test' ? 1000 : undefined
+app.use('/api', rateLimit(() => {
+  const { maxRequests, windowSeconds } = getSettings().api
+  return { maxRequests: apiTestLimit ?? maxRequests, windowSeconds }
+}))
 
 /**
  * Retourne le repository si la base est configuree, sinon repond 503.
@@ -780,10 +783,12 @@ app.use('/api', createApiRouter())
 const frontendPath = join(process.cwd(), 'dist')
 if (existsSync(join(frontendPath, 'index.html'))) {
   app.use(express.static(frontendPath))
-  app.get('/{*path}', (request, response, next) => {
-    if (request.path.startsWith('/api')) return next()
-    response.sendFile(join(frontendPath, 'index.html'))
-  })
+  app.get(
+    '/{*path}',
+    (request, _response, next) => next(request.path.startsWith('/api') ? 'route' : undefined),
+    rateLimit(() => ({ maxRequests: 100, windowSeconds: 900 })),
+    (_request, response) => response.sendFile(join(frontendPath, 'index.html')),
+  )
 }
 
 app.use((_request: Request, response: Response) => {
