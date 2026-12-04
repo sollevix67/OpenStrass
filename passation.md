@@ -1080,3 +1080,14 @@ groupes unitaires et les neuf groupes d’intégration de `test:parametres`.
 MariaDB 11.4.5 jetable a servi aux 136 contrôles API et aux 59 contrôles de
 sécurité. La recette HTTPS confirme la redirection 308 et la lecture de
 l’API avec vérification du certificat.
+
+Les bases de recette ont été supprimées, MariaDB a été arrêtée et le fichier
+d’identifiants a été retiré. Les journaux et le répertoire de l’instance
+arrêtée restent dans le dossier temporaire de recette.
+
+GitHub a analysé le commit `0d9883b` sur `main` avec CodeQL 2.27.6. L’analyse
+réussie compte zéro résultat et GitHub compte zéro alerte ouverte.
+[Analyse GitHub](https://github.com/sollevix67/OpenStrass/actions/runs/47419040423)
+
+Graphify indexe le commit applicatif `0d9883b` et cette passation.
+[Graphe Graphify](graphify-out/graph.html)

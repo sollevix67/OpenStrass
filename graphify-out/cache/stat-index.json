@@ -1301,19 +1301,22 @@
     "word_count": 39
   },
   "package.json": {
-    "size": 4127,
-    "mtime_ns": 1795879932039059000,
-    "indexed_at_ns": 1795881099201400600,
-    "word_count": 278,
+    "size": 4168,
+    "mtime_ns": 1796415897401556400,
+    "indexed_at_ns": 1796416309079312700,
     "hashes": {
-      "package.json": "36a2633d5c94878aa868944dfd2140430f084f4ddcecc9c6aaf7809d5b90a6c4"
-    }
+      "package.json": "a891716c3a6059342ae37f94a2d6755f67a1dd18de5d68a8f0b0d896225896c6"
+    },
+    "word_count": 280
   },
   "passation.md": {
-    "size": 76100,
-    "mtime_ns": 1795883285424921200,
-    "indexed_at_ns": 1795883314058954800,
-    "word_count": 10181
+    "size": 78584,
+    "mtime_ns": 1796416292019351200,
+    "indexed_at_ns": 1796416309080571900,
+    "hashes": {
+      "passation.md": "a72d9c653fc88a1cc2d99e23fe67150d05e22ab116b539999409e75e9c6dae5f"
+    },
+    "word_count": 10536
   },
   "public/favicon.svg": {
     "size": 294,
@@ -1436,10 +1439,13 @@
     "word_count": 519
   },
   "server/index.ts": {
-    "size": 32973,
-    "mtime_ns": 1795880012691754600,
-    "indexed_at_ns": 1795881098680441400,
-    "word_count": 3346
+    "size": 33174,
+    "mtime_ns": 1796415923506892500,
+    "indexed_at_ns": 1796416309116337700,
+    "hashes": {
+      "server/index.ts": "889401da10769496d3de9ad77594b3e824f986a8357ef8f85b738e2b4b66560a"
+    },
+    "word_count": 3366
   },
   "server/middleware/auth.ts": {
     "size": 8393,
@@ -2092,13 +2098,13 @@
     }
   },
   "server/middleware/rateLimit.ts": {
-    "size": 1602,
-    "mtime_ns": 1793906073445396700,
-    "indexed_at_ns": 1795262433685754900,
-    "word_count": 172,
+    "size": 1485,
+    "mtime_ns": 1796415923505748000,
+    "indexed_at_ns": 1796416309125058400,
     "hashes": {
-      "server/middleware/rateLimit.ts": "cc037c24449116377291c0187a813594ab3ba3547d588d099c3f0f837fd19099"
-    }
+      "server/middleware/rateLimit.ts": "2892066c4e3f149a6c7b822feff299aeacd3b54307afe8c2eb0ba5f57723d2e0"
+    },
+    "word_count": 152
   },
   "server/services/pdfInvoice.ts": {
     "size": 2925,
@@ -2228,22 +2234,22 @@
     }
   },
   "scripts/test-parametres-unit.ts": {
-    "size": 6578,
-    "mtime_ns": 1794339617446414600,
-    "indexed_at_ns": 1795262433246148300,
-    "word_count": 669,
+    "size": 7387,
+    "mtime_ns": 1796415923507394100,
+    "indexed_at_ns": 1796416309103918300,
     "hashes": {
-      "scripts/test-parametres-unit.ts": "6063fbaed331fb6b59c91537f7010705f1771d0a2cb4692ba129ec1cd4780f7b"
-    }
+      "scripts/test-parametres-unit.ts": "603c69aad77c50a8b6ae4f927da42d41e7a4de571a7925adb13dcb38531be37b"
+    },
+    "word_count": 741
   },
   "scripts/test-parametres.ts": {
-    "size": 14134,
-    "mtime_ns": 1794339617447419500,
-    "indexed_at_ns": 1795262433236634100,
-    "word_count": 1377,
+    "size": 14306,
+    "mtime_ns": 1796415764844388200,
+    "indexed_at_ns": 1796416309104652200,
     "hashes": {
-      "scripts/test-parametres.ts": "806c4c5fc0f144411caeb6d46a25480c38c594d7b5088cd9031b5f47c5787faf"
-    }
+      "scripts/test-parametres.ts": "7fa9e0c3092da1a5d7147ad0e787f5c2255dbe5a8d50338c121afae4e7f4fdbf"
+    },
+    "word_count": 1396
   },
   "server/middleware/referentielSettingsRoutes.ts": {
     "size": 2558,

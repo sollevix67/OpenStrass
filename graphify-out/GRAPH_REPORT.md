@@ -1,22 +1,23 @@
-# Graph Report - OpenStrass  (2026-11-28)
+# Graph Report - OpenStrass  (2026-12-04)
 
 ## Corpus Check
-- 451 files · ~513,423 words
+- 451 files · ~513,871 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 58 file(s) not represented in the graph (top: .csv 53, (none) 3, .example 1)
 
 ## Summary
-- 3831 nodes · 8458 edges · 205 communities (144 shown, 61 thin omitted)
+- 3888 nodes · 8536 edges · 201 communities (141 shown, 60 thin omitted)
 - Extraction: 97% EXTRACTED · 3% INFERRED · 0% AMBIGUOUS · INFERRED: 263 edges (avg confidence: 0.86)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8275c3c2`
+- Built from commit: `0d9883ba`
 - [Compétences Obsidian et find-skills du 28 novembre 2026](../passation.md#compétences-obsidian-et-find-skills-du-28-novembre-2026)
 - [Reprise des contrôles PDF du 28 novembre 2026](../passation.md#reprise-des-contrôles-pdf-du-28-novembre-2026)
 - [Consultation des PDF dans l’application — 28 novembre 2026](../passation.md#consultation-des-pdf-dans-lapplication--28-novembre-2026)
 - [Reprise après la consultation des PDF — 28 novembre 2026](../passation.md#reprise-après-la-consultation-des-pdf--28-novembre-2026)
 - [Mise en service des commandes fournisseurs sur la base de développement](../passation.md#mise-en-service-des-commandes-fournisseurs-sur-la-base-de-développement)
+- [Alertes GitHub Code Scanning du 4 décembre 2026](../passation.md#alertes-github-code-scanning-du-4-décembre-2026)
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -42,19 +43,19 @@
 - WCAG 2.2 Quick Reference
 - icon/generate.py
 - Accessibility Code Patterns
-- contracts.ts
+- VehiculesView.tsx
 - fetch-background.py
 - HTML Token Validation
 - devDependencies
-- test-vente-validation.ts
+- design_system.py
 - Cash Register Repository
 - referentielRepositories.ts
 - Tailwind Configuration Tests
 - RepositoryError
-- cip/generate.py
+- server/index.ts
 - evaluate-relevance.py
 - HTML Slide Deck Generation
-- ref_node_fs
+- mysql2
 - NPM Build And Database Scripts
 - Project Handoff Documentation
 - Application TypeScript Configuration
@@ -84,7 +85,7 @@
 - test-fiscal-integrity.ts
 - test-fournisseurs.ts
 - test_style_taxonomy.py
-- schemas/parametres.ts
+- generate-documents-pdf-examples.ts
 - Server TypeScript Configuration
 - design-tokens-starter.json
 - test-inventaires.ts
@@ -101,7 +102,7 @@
 - Slide Copywriting Formulas
 - Motion Duration Tokens
 - test-pdf-commercial.ts
-- DevisView.tsx
+- contracts.ts
 - Brand Token Synchronization
 - CIP Style Taxonomy
 - Design Token Code Generation
@@ -115,7 +116,7 @@
 - Security Review Findings
 - CIP Mockup Prompt Engineering
 - HTML Slide Template
-- devisRepository.ts
+- test-devis.ts
 - Border Radius Tokens
 - parametreRepository.ts
 - Zod Authentication Connections
@@ -126,12 +127,12 @@
 - OpenStrass
 - refresh-icon-catalog.py
 - Q: Why does zod connect Authenticated Resource Routes to Node Package Overrides, Backend Request Schemas, Application Shell Components, Business Form Schemas?
-- documentRepositories.ts
+- csrf.ts
 - Audit des fichiers inutiles — 13 novembre 2026
-- test_text_layout_resilience.py
-- schemas/parametres.ts
+- devisRepository.ts
+- settingsStore.ts
 - test-stock-transfers.ts
-- ClientRepository
+- DevisRepository
 - slides-create.md
 - PdfPreviewDialog.tsx
 - Social Image Design Guidance
@@ -151,7 +152,7 @@
 - package.json
 - TestSearchDomains
 - test-caisse-ui.mjs
-- test-commandes-fournisseurs.ts
+- test-clients-ui.mjs
 - UI Styling Dependencies
 - mapping.ts
 - TypeScript Project References
@@ -165,7 +166,7 @@
 - Type Safe API Design
 - UI Design System Guidance
 - Vite React HTML Entry
-- test-vente-totals-ui.mjs
+- seed.ts
 - Apache License Terms
 - Favicon SVG Asset
 - UseStockResult
@@ -177,7 +178,7 @@
 - toRepositoryError
 - Analyse du dépôt OpenStrass du 27 novembre 2026
 - pdfCommercial.ts
-- Clôture de caisse — 10 novembre 2026
+- TestThresholdGate
 - correctifs-revue-2026-11-14.md
 - Bon de livraison — modèle photographique
 - Inventaire physique par référence
@@ -190,7 +191,7 @@
 - DesignSystemGenerator
 - ring
 - AuthContextValue
-- Personnalisation des documents PDF
+- schemas/parametres.ts
 - pdfjs-dist
 - CashState
 - ConfirmDialogProps
@@ -199,16 +200,12 @@
 - DialogActions
 - Props
 - ComptageProps
-- concurrently@^10.0.5
-- @types/bcryptjs@^2.4.6
+- FournisseurRepository
+- TestBm25CoreBehavior
 - @types/express@^5.0.6
-- @types/node@^24.19.2
-- @types/react-dom@^19.2.7
 - Administration des paramètres
-- @types/react-router-dom@^5.3.3
 - TestTokenAncestorLookup
 - fondsCaisseSchema
-- typescript@~6.0.2
 - Consultation des PDF dans l’application — 28 novembre 2026
 - toNullableNumber
 - @vitejs/plugin-react
@@ -219,28 +216,28 @@
 - Autres défauts confirmés
 
 ## God Nodes (most connected - your core abstractions)
-1. `toErrorMessage()` - 63 edges
+1. `toErrorMessage()` - 64 edges
 2. `Icon()` - 60 edges
 3. `TailwindConfigGenerator` - 58 edges
 4. `react` - 58 edges
-5. `OpenStrass Project Handoff` - 55 edges
+5. `OpenStrass Project Handoff` - 56 edges
 6. `PageLayout()` - 51 edges
 7. `FormInput()` - 49 edges
 8. `RepositoryError` - 47 edges
 9. `FormDialog()` - 46 edges
-10. `useToast()` - 43 edges
+10. `AppContent()` - 43 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Stockage et sauvegarde` --references--> `updatedAt()`  [INFERRED]
   specs/parametres.md → server/db/schema.ts
 - `Améliorations complémentaires` --references--> `readMessage()`  [INFERRED]
   specs/accessibilite-wcag-review.md → src/components/forms/ErrorSummary.tsx
+- `R12 — P2 — Une panne SQL est renvoyée comme une authentification invalide` --references--> `requireAuth()`  [INFERRED]
+  specs/revue-code-2026-11-14.md → server/middleware/auth.ts
 - `Création et modification des clients — 6 novembre 2026` --references--> `useResource()`  [INFERRED]
   specs/client-modal.md → src/hooks/useResource.ts
 - `Consultation des PDF dans l’application — 28 novembre 2026` --references--> `PdfReader()`  [INFERRED]
   passation.md → src/components/PdfReader.tsx
-- `Consultation des PDF dans l’application — 28 novembre 2026` --references--> `PdfPreviewDialog()`  [INFERRED]
-  passation.md → src/components/PdfPreviewDialog.tsx
 
 ## Import Cycles
 - None detected.
@@ -251,7 +248,7 @@
 - **Social Image HTML Design and Screenshot QA Workflow** — github_prompts_design_references_social_photos_design_social_photos_design_guide, github_prompts_design_references_social_photos_design_html_screenshot_workflow, github_prompts_design_references_social_photos_design_safe_zones_visual_qa, github_prompts_design_references_social_photos_design_platform_image_sizes [EXTRACTED 1.00]
 - **UI Styling Component, Utility, and Canvas Layers** — github_prompts_ui_styling_skill_ui_styling_skill, github_prompts_ui_styling_skill_component_layer, github_prompts_ui_styling_skill_tailwind_styling_layer, github_prompts_ui_styling_skill_canvas_visual_layer [EXTRACTED 1.00]
 
-## Communities (205 total, 61 thin omitted)
+## Communities (201 total, 60 thin omitted)
 
 ### Community 0 - "Shadcn Component Installer"
 Cohesion: 0.05
@@ -266,24 +263,24 @@ Cohesion: 0.07
 Nodes (43): read_rows(), TestAccessibilityGuidance, TestChartsTypographyAndIcons, TestCurrentReactGuidance, TestSemanticColors, _catalog_date(), _check_app_interface_contract(), _check_catalog_contract() (+35 more)
 
 ### Community 3 - "CaisseView.tsx"
-Cohesion: 0.06
-Nodes (41): CashCountFields(), CashCountFieldsProps, Icon(), EditableCard(), EditableCardProps, ResourceBanners(), ResourceBannersProps, useCashMovements() (+33 more)
+Cohesion: 0.09
+Nodes (26): CashCountFields(), CashCountFieldsProps, CheckboxProps, CommonProps, FieldRegister, FieldRegistration, FormTextarea(), InputProps (+18 more)
 
 ### Community 4 - "toErrorMessage"
-Cohesion: 0.07
-Nodes (40): EmplacementsManager(), remove(), save(), EMPTY_ARTICLE, SEED_ARTICLES, upsertByReference(), useCatalogue(), INITIAL_DASHBOARD (+32 more)
+Cohesion: 0.06
+Nodes (47): AuthContext, AuthStatus, SessionUser, AuthProvider(), toAuthError(), SEED_ARTICLES, upsertByReference(), useCatalogue() (+39 more)
 
 ### Community 5 - "CommandesFournisseursView.tsx"
-Cohesion: 0.13
-Nodes (30): SUPPLIER_DELIVERY_OPTIONS, cleOperation(), confirmationIncertaine(), id, lireOperationsEnCours(), memoriserOperation(), OperationFournisseur, operationSchema (+22 more)
+Cohesion: 0.11
+Nodes (31): SUPPLIER_DELIVERY_OPTIONS, cleOperation(), confirmationIncertaine(), id, lireOperationsEnCours(), memoriserOperation(), OperationFournisseur, operationSchema (+23 more)
 
 ### Community 6 - "Primitive Color Palette"
 Cohesion: 0.05
 Nodes (53): $type, $value, $type, $value, $type, $value, $type, $value (+45 more)
 
 ### Community 7 - "CaisseView.tsx"
-Cohesion: 0.06
-Nodes (88): @hookform/resolvers, react, react-hook-form, ConfirmDialog(), ColumnDef, compare(), DataTable(), SortAccessor (+80 more)
+Cohesion: 0.05
+Nodes (74): ConfirmDialog(), ColumnDef, compare(), DataTable(), SortAccessor, initial, levels, FormDialogProps (+66 more)
 
 ### Community 8 - "Cash Database Schema"
 Cohesion: 0.03
@@ -295,7 +292,7 @@ Nodes (12): Accessibility (a11y), ARIA usage (4.1.2), Color contrast (1.4.3, 1.4
 
 ### Community 10 - "schemas.ts"
 Cohesion: 0.04
-Nodes (60): RFC-5321, CLIENT_TYPES, DELIVERY_STATUSES, ORDER_STATUSES, PAYMENT_MODES, USER_ROLES, VEHICLE_STATUSES, VEHICLE_TYPES (+52 more)
+Nodes (62): RFC-5321, CLIENT_TYPES, DELIVERY_STATUSES, ORDER_STATUSES, PAYMENT_MODES, USER_ROLES, VEHICLE_STATUSES, VEHICLE_TYPES (+54 more)
 
 ### Community 11 - "slide_search_core.py"
 Cohesion: 0.08
@@ -303,7 +300,7 @@ Nodes (17): format_context(), format_result(), main(), BM25, calculate_pattern_b
 
 ### Community 12 - "test-documents-pdf-unit.ts"
 Cohesion: 0.06
-Nodes (34): jpeg-js, makeJpegLogo(), makePalettePng(), makePng(), makePngLogo(), pngAtByteLength(), pngChunk(), pngCrc32() (+26 more)
+Nodes (39): jpeg-js@^0.4.4, jpeg-js, makeJpegLogo(), makePalettePng(), makePng(), makePngLogo(), pngAtByteLength(), pngChunk() (+31 more)
 
 ### Community 13 - "Design Skill References"
 Cohesion: 0.06
@@ -311,63 +308,63 @@ Nodes (35): AIDA PAS and FAB Copywriting, Before-After-Bridge Formula, Slide Cop
 
 ### Community 14 - "schemas/index.ts"
 Cohesion: 0.04
-Nodes (41): ArticleFormOutput, ArticleFormValues, articleSchema, CaisseClotureFormOutput, CaisseClotureFormValues, caisseClotureSchema, CaisseOuvertureFormOutput, CaisseOuvertureFormValues (+33 more)
+Nodes (39): ArticleFormOutput, ArticleFormValues, articleSchema, CaisseClotureFormOutput, caisseClotureSchema, CaisseOuvertureFormOutput, CaisseOuvertureFormValues, CartLineFormOutput (+31 more)
 
 ### Community 16 - "Primitive Spacing Tokens"
 Cohesion: 0.06
 Nodes (34): $type, $value, $type, $value, $type, $value, $type, $value (+26 more)
 
 ### Community 17 - "sanitize.ts"
-Cohesion: 0.11
-Nodes (17): notes, bodySchema, findMarkupInjection(), INJECTION_COUNTS, INJECTION_PATTERNS, InjectionKind, normalizeText(), reportInjection() (+9 more)
+Cohesion: 0.08
+Nodes (24): devisConversionSchema, devisCreateSchema, devisPdfQuerySchema, devisUpdateSchema, fields, line, notes, version (+16 more)
 
 ### Community 18 - "WCAG 2.2 Quick Reference"
 Cohesion: 0.18
 Nodes (8): Level A (minimum), Level AA (standard), Level AAA (enhanced), Sources, Success criteria by level, Testing tools, WCAG 2.2 Quick Reference, What changed from 2.1 to 2.2
 
 ### Community 19 - "icon/generate.py"
-Cohesion: 0.10
-Nodes (13): apply_color(), apply_viewbox_size(), extract_svgs(), generate_batch(), generate_icon(), generate_sizes(), load_env(), main() (+5 more)
+Cohesion: 0.07
+Nodes (17): generate_html(), get_deliverable_info(), get_image_base64(), main(), apply_color(), apply_viewbox_size(), extract_svgs(), generate_batch() (+9 more)
 
 ### Community 20 - "Accessibility Code Patterns"
 Cohesion: 0.22
 Nodes (9): Accessibility Code Patterns, ARIA tabs, Dragging movements, Error handling, Form labels, Live regions and notifications, Modal focus trap, Screen reader commands (+1 more)
 
-### Community 21 - "contracts.ts"
-Cohesion: 0.08
-Nodes (33): AuthContext, AuthStatus, SessionUser, AuthProvider(), toAuthError(), cache, CacheEntry, fetchOnce() (+25 more)
+### Community 21 - "VehiculesView.tsx"
+Cohesion: 0.10
+Nodes (22): CASH_DENOMINATIONS, CASH_MOVEMENT_LABELS, CLIENT_TYPE_OPTIONS, DELIVERY_STATUS_OPTIONS, denomination, euros, formatInteger(), integer (+14 more)
 
 ### Community 22 - "fetch-background.py"
-Cohesion: 0.16
-Nodes (9): generate_css_for_background(), get_background_image(), get_curated_images(), get_overlay_css(), get_pexels_search_url(), load_backgrounds_config(), load_brand_colors(), main() (+1 more)
+Cohesion: 0.09
+Nodes (12): generate_css_for_background(), get_background_image(), get_curated_images(), get_overlay_css(), get_pexels_search_url(), load_backgrounds_config(), load_brand_colors(), main() (+4 more)
 
 ### Community 23 - "HTML Token Validation"
 Cohesion: 0.13
 Nodes (12): get_context(), is_allowed_exception(), is_allowed_rgba(), is_inside_block(), load_css_variables(), main(), print_result(), print_summary() (+4 more)
 
 ### Community 24 - "devDependencies"
-Cohesion: 0.15
-Nodes (12): devDependencies, drizzle-kit@^0.31.11, playwright@^1.65.0, selfsigned@^5.5.0, tsx@^4.23.13, @types/react@^19.2.18, vite@^8.3.5, drizzle-kit (+4 more)
+Cohesion: 0.10
+Nodes (19): devDependencies, concurrently@^10.0.5, drizzle-kit@^0.31.11, oxlint@^1.81.0, playwright@^1.65.0, tsx@^4.23.13, @types/bcryptjs@^2.4.6, @types/node@^24.19.2 (+11 more)
 
-### Community 25 - "test-vente-validation.ts"
-Cohesion: 0.11
-Nodes (15): body, line, user, devisConversionSchema, devisCreateSchema, devisPdfQuerySchema, devisUpdateSchema, fields (+7 more)
+### Community 25 - "design_system.py"
+Cohesion: 0.07
+Nodes (15): ansi_ljust(), _detect_page_type(), format_ascii_box(), format_markdown(), format_page_override_md(), generate_design_system(), _generate_intelligent_overrides(), hex_to_ansi() (+7 more)
 
 ### Community 26 - "Cash Register Repository"
-Cohesion: 0.16
-Nodes (10): CashBreak, CashCountRow, CashMovementRow, CashRegisterRepository, CashSessionRow, round2(), Tables, toDecimal() (+2 more)
+Cohesion: 0.10
+Nodes (26): CashBreak, CashCountRow, CashMovementRow, CashRegisterRepository, CashSessionRow, round2(), Tables, toDecimal() (+18 more)
 
 ### Community 27 - "referentielRepositories.ts"
 Cohesion: 0.12
-Nodes (16): champsHoraire, ClientInput, ClientRow, FournisseurInput, FournisseurRepository, FournisseurRow, HoraireFournisseur, mapFournisseur() (+8 more)
+Nodes (17): champsHoraire, ClientInput, ClientRepository, ClientRow, clientWriteError(), FournisseurInput, FournisseurRow, HoraireFournisseur (+9 more)
 
 ### Community 29 - "RepositoryError"
-Cohesion: 0.07
-Nodes (36): DeliveryMode, SupplierOrderStatus, ArticleACommanderRow, getReceivingNeeds(), listProcurementNeeds(), Query, readRequirements(), Scope (+28 more)
+Cohesion: 0.12
+Nodes (22): legacyOrder(), SupplierOrderStatus, lockArticleStock(), Affectation, CommandeFournisseurRepository, CommandeFournisseurRow, CommandeInput, LigneAchat (+14 more)
 
-### Community 30 - "cip/generate.py"
-Cohesion: 0.19
-Nodes (7): build_cip_prompt(), check_logo_required(), generate_cip_set(), generate_with_nano_banana(), load_env(), load_logo_image(), main()
+### Community 30 - "server/index.ts"
+Cohesion: 0.08
+Nodes (26): app, frontendPath, port, rateLimit(), securityHeaders(), ArticleBody, EmplacementBody, EmplacementPatch (+18 more)
 
 ### Community 31 - "evaluate-relevance.py"
 Cohesion: 0.14
@@ -377,17 +374,17 @@ Nodes (19): _design_coherence(), evaluate(), load_json(), main(), _mean(), oracl
 Cohesion: 0.13
 Nodes (11): _e(), generate_chart_slide(), generate_cta_slide(), generate_deck(), generate_metrics_slide(), generate_problem_slide(), generate_solution_slide(), generate_testimonial_slide() (+3 more)
 
-### Community 33 - "ref_node_fs"
-Cohesion: 0.05
-Nodes (22): createTestEnvironment(), close(), restartApi(), runScript(), startProcess(), stopProcess(), findAvailablePort(), ManagedProcess (+14 more)
+### Community 33 - "mysql2"
+Cohesion: 0.06
+Nodes (29): dotenv, mysql2, createTestEnvironment(), close(), describeError(), redact(), restartApi(), runScript() (+21 more)
 
 ### Community 34 - "NPM Build And Database Scripts"
-Cohesion: 0.05
-Nodes (43): scripts, build, caisse:diagnostic, db:admin, db:generate, db:migrate, db:seed, db:studio (+35 more)
+Cohesion: 0.06
+Nodes (39): scripts, build, caisse:diagnostic, db:admin, db:generate, db:migrate, db:seed, db:studio (+31 more)
 
 ### Community 35 - "Project Handoff Documentation"
-Cohesion: 0.11
-Nodes (28): test:commandes-fournisseurs, test:commandes-fournisseurs:ui, Analyse du dépôt du 27 novembre 2026, API and Security Test Suites, Authentication and Role-Based Access Control, OpenStrass Project Handoff, OpenStrass Roadmap, Cash Session Management (+20 more)
+Cohesion: 0.09
+Nodes (31): test:commandes-fournisseurs, test:commandes-fournisseurs:ui, Analyse du dépôt du 27 novembre 2026, API and Security Test Suites, Authentication and Role-Based Access Control, OpenStrass Project Handoff, OpenStrass Roadmap, Cash Session Management (+23 more)
 
 ### Community 36 - "Application TypeScript Configuration"
 Cohesion: 0.10
@@ -398,24 +395,24 @@ Cohesion: 0.06
 Nodes (31): $type, $value, background, destructive, destructive-foreground, foreground, muted, muted-foreground (+23 more)
 
 ### Community 38 - "toErrorMessage"
-Cohesion: 0.08
-Nodes (47): FormDialog(), PageLayout(), loadTurnstile(), TurnstileWidget(), Window, useRemoteValue(), Referentiel, toErrorMessage() (+39 more)
+Cohesion: 0.09
+Nodes (39): APP_MONOGRAM, FormInput(), loadTurnstile(), TurnstileWidget(), Window, useToast(), useRemoteValue(), Referentiel (+31 more)
 
 ### Community 39 - "refresh-google-fonts.py"
-Cohesion: 0.13
-Nodes (19): change_report(), checked_date(), fail(), fetch_live_catalog(), load_existing(), load_overrides(), main(), metadata_from_repository() (+11 more)
+Cohesion: 0.19
+Nodes (18): change_report(), checked_date(), fail(), fetch_live_catalog(), load_existing(), load_overrides(), main(), metadata_from_repository() (+10 more)
 
 ### Community 40 - "test_design_system_mode.py"
-Cohesion: 0.04
-Nodes (29): ansi_ljust(), _contrast_ratio(), _derive_dark_palette(), _detect_page_type(), _filter_anti_patterns_for_mode(), format_ascii_box(), format_markdown(), format_master_md() (+21 more)
+Cohesion: 0.06
+Nodes (15): _contrast_ratio(), _derive_dark_palette(), _filter_anti_patterns_for_mode(), format_master_md(), _palette_is_dark(), _query_wants_dark(), _relative_luminance(), _resolve_color_mode() (+7 more)
 
 ### Community 41 - "Brand And Design Guidelines"
 Cohesion: 0.17
 Nodes (15): Asset Approval Checklist, Asset Organization Guide, Brand Guidelines Template, Color Palette Management, Brand Consistency Checklist, Logo Usage Rules, Messaging Framework, Typography Specifications (+7 more)
 
 ### Community 42 - "react"
-Cohesion: 0.27
-Nodes (4): Toast, ToastApi, ToastContext, ToastTone
+Cohesion: 0.11
+Nodes (15): @hookform/resolvers, react, Toast, ToastApi, ToastContext, ToastTone, CONSOLE_FALLBACK, documentsPdfApi (+7 more)
 
 ### Community 43 - "Repository Guidelines"
 Cohesion: 0.22
@@ -471,19 +468,19 @@ Nodes (11): detect_domain(), get_cip_brief(), _load_csv(), search(), search_all(
 
 ### Community 60 - "App.tsx"
 Cohesion: 0.07
-Nodes (39): react-router-dom, App(), AppContent(), CommandesFournisseursView, getStoredTheme(), getSystemTheme(), initials(), navigation (+31 more)
+Nodes (44): react-router-dom, App(), AppContent(), CommandesFournisseursView, getStoredTheme(), getSystemTheme(), initials(), navigation (+36 more)
 
 ### Community 61 - "test-fiscal-integrity.ts"
 Cohesion: 0.08
-Nodes (31): Anchor, archive(), ArchivedSale, ArchiveHeader, ArchiveRecord, FiscalArchiveBuilder, saleSchema, saleYear() (+23 more)
+Nodes (32): Anchor, archive(), ArchivedSale, ArchiveHeader, ArchiveRecord, FiscalArchiveBuilder, saleSchema, saleYear() (+24 more)
 
 ### Community 62 - "test-fournisseurs.ts"
 Cohesion: 0.13
 Nodes (12): empty, full, optionalFields, Session, reference, sanitizeCode(), clientBodySchema, fournisseurBodySchema (+4 more)
 
-### Community 64 - "schemas/parametres.ts"
-Cohesion: 0.07
-Nodes (36): checkDimensions(), crc32(), crcTable, DocumentsPdfLogoError, invalidLogo(), jpegLogo(), jpegOrientation(), pngChunk() (+28 more)
+### Community 64 - "generate-documents-pdf-examples.ts"
+Cohesion: 0.12
+Nodes (24): capture, client, devis, output, palette, reports, settings, vente (+16 more)
 
 ### Community 65 - "Server TypeScript Configuration"
 Cohesion: 0.14
@@ -494,16 +491,16 @@ Cohesion: 0.15
 Nodes (12): $type, $value, dark, semantic, primitive, $schema, $type, $value (+4 more)
 
 ### Community 67 - "test-inventaires.ts"
-Cohesion: 0.13
-Nodes (10): Session, AuthenticatedUser, InventaireRepository, mapInventaire(), InventaireInput, inventaireSchema, MAX_STOCK, quantite (+2 more)
+Cohesion: 0.15
+Nodes (8): input(), Session, AuthenticatedUser, InventaireRepository, mapInventaire(), InventaireInput, ApiInventaire, ApiInventairePreparation
 
 ### Community 70 - "simpleRepositories.ts"
 Cohesion: 0.08
-Nodes (20): drizzle-orm, withInstallationConnection(), splitDrizzleKitStatements(), splitStatements(), SEED_FILES, SEEDED_TABLES, createdAt, db (+12 more)
+Nodes (23): drizzle-orm, createdAt, db, repository, storedUser, AuthError, hashPassword(), readToken() (+15 more)
 
 ### Community 71 - "dependencies"
-Cohesion: 0.09
-Nodes (21): dependencies, bcryptjs@^3.0.3, dotenv@^18.0.1, drizzle-orm@^0.45.3, express@^5.3.0, @hookform/resolvers@^5.9.1, jose@^6.2.12, jpeg-js@^0.4.4 (+13 more)
+Cohesion: 0.11
+Nodes (19): dependencies, bcryptjs@^3.0.3, body-parser@^2.4.0, dotenv@^18.0.1, drizzle-orm@^0.45.3, express@^5.3.0, @hookform/resolvers@^5.9.1, jose@^6.2.12 (+11 more)
 
 ### Community 72 - "OpenStrass Initial Requirements"
 Cohesion: 0.20
@@ -522,8 +519,8 @@ Cohesion: 0.06
 Nodes (45): $type, $value, $type, $value, bg, fg, font-size, hover-bg (+37 more)
 
 ### Community 76 - "ref_node_path"
-Cohesion: 0.04
-Nodes (37): vite, checks, errors, fields, initial, output, dev, historical (+29 more)
+Cohesion: 0.03
+Nodes (42): vite@^8.3.5, vite, normalized, raw, statements, dev, historical, initialNeeds (+34 more)
 
 ### Community 77 - "Brand Context Injection"
 Cohesion: 0.31
@@ -538,12 +535,12 @@ Cohesion: 0.20
 Nodes (10): fast, normal, slow, $type, $value, $type, $value, duration (+2 more)
 
 ### Community 80 - "test-pdf-commercial.ts"
-Cohesion: 0.07
-Nodes (43): Reprise des contrôles PDF du 28 novembre 2026, pdfmake, capture, client, devis, output, palette, reports (+35 more)
+Cohesion: 0.06
+Nodes (44): Reprise des contrôles PDF du 28 novembre 2026, pdfmake, assertCommercialPages(), assertLabeledPdfValue(), capturePdfDefinitions(), evaluatePdfCallback(), InspectablePdfOutput, PdfTable (+36 more)
 
-### Community 81 - "DevisView.tsx"
-Cohesion: 0.11
-Nodes (27): canWrite(), sortDevis(), useDevis(), invalidateReferentials(), devisConversionSchema, DevisConversionValues, DevisFormValues, devisSchema (+19 more)
+### Community 81 - "contracts.ts"
+Cohesion: 0.06
+Nodes (56): react-hook-form, FormDialog(), sortDevis(), useDevis(), cache, CacheEntry, fetchOnce(), invalidateReferentials() (+48 more)
 
 ### Community 83 - "Brand Token Synchronization"
 Cohesion: 0.29
@@ -582,8 +579,8 @@ Cohesion: 0.13
 Nodes (11): Commandes fournisseurs, Commander et réceptionner auprès d’un fournisseur, Enregistrer une livraison, Passer une commande, API et persistance, Conversion et articles à commander, Devis et conversion en commande client, PDF et partage (+3 more)
 
 ### Community 93 - "SimpleRepository"
-Cohesion: 0.09
-Nodes (8): LivraisonInput, LivraisonRepository, LivraisonRow, mapLivraison(), Tables, mapVehicule(), VehiculeRepository, SimpleRepository
+Cohesion: 0.07
+Nodes (17): clients, commandes, leaked, livraisons, receptions, retours, users, vehicules (+9 more)
 
 ### Community 94 - "Security Review Findings"
 Cohesion: 0.33
@@ -597,17 +594,17 @@ Nodes (17): Apparel (Polo/T-Shirt), Base Prompt Structure, Business Card, CIP Mo
 Cohesion: 0.32
 Nodes (8): Chart.js Integration, Design Tokens, HTML Slide Template, Mobile Breakpoints, Progress Bar, Responsive 16:9 Slide Deck, Slide Content Wrapper, Slide Navigation
 
-### Community 97 - "devisRepository.ts"
-Cohesion: 0.07
-Nodes (21): businessCounts(), today, dateDevis, fiscalSnapshot(), QuoteInput, rows(), Session, stockSnapshot() (+13 more)
+### Community 97 - "test-devis.ts"
+Cohesion: 0.18
+Nodes (8): businessCounts(), dateDevis, fiscalSnapshot(), QuoteInput, rows(), Session, stockSnapshot(), validUntil
 
 ### Community 98 - "Border Radius Tokens"
 Cohesion: 0.12
 Nodes (23): $type, $value, lg, sm, $type, $value, $type, $value (+15 more)
 
 ### Community 100 - "parametreRepository.ts"
-Cohesion: 0.22
-Nodes (4): Input, ParametreRepository, ReferentielKind, tables
+Cohesion: 0.18
+Nodes (6): Input, listTva(), ParametreRepository, ReferentielKind, tables, SousCategorie
 
 ### Community 101 - "Zod Authentication Connections"
 Cohesion: 0.43
@@ -634,40 +631,40 @@ Cohesion: 0.09
 Nodes (23): OpenStrass Design System Master, Accessibility and Responsive UI Rules, Dense Blue and Amber Dashboard Design, test:installation, Reprise des cinq correctifs du 27 novembre 2026, OpenStrass, Drizzle Migrations, Drizzle ORM (+15 more)
 
 ### Community 108 - "refresh-icon-catalog.py"
-Cohesion: 0.15
-Nodes (15): generate_html(), get_deliverable_info(), get_image_base64(), main(), checked_date(), fail(), main(), normalize_alias() (+7 more)
+Cohesion: 0.35
+Nodes (11): checked_date(), fail(), main(), normalize_alias(), normalize_catalog(), read_json(), string_list(), validate_curated() (+3 more)
 
 ### Community 110 - "Q: Why does zod connect Authenticated Resource Routes to Node Package Overrides, Backend Request Schemas, Application Shell Components, Business Form Schemas?"
 Cohesion: 0.40
 Nodes (4): Answer, Outcome, Q: Why does zod connect Authenticated Resource Routes to Node Package Overrides, Backend Request Schemas, Application Shell Components, Business Form Schemas?, Source Nodes
 
-### Community 111 - "documentRepositories.ts"
+### Community 111 - "csrf.ts"
 Cohesion: 0.13
-Nodes (25): clients, commandes, leaked, livraisons, receptions, retours, users, vehicules (+17 more)
+Nodes (23): AUTH_COOKIE, authenticate(), issueToken(), cookieOptions, createAuthRouter(), Bucket, bucketKey(), buckets (+15 more)
 
 ### Community 112 - "Audit des fichiers inutiles — 13 novembre 2026"
 Cohesion: 0.25
 Nodes (7): Archivage et suppression, Audit des fichiers inutiles — 13 novembre 2026, Fichiers archivés puis supprimés, Fichiers locaux hors Git, Sauvegardes et artefacts à rationaliser, Vérifications, À conserver ou à confirmer
 
-### Community 113 - "test_text_layout_resilience.py"
-Cohesion: 0.18
-Nodes (3): read_rows(), TestTextLayoutDataContracts, TestTextLayoutRetrieval
+### Community 113 - "devisRepository.ts"
+Cohesion: 0.11
+Nodes (19): DevisStatus, DeliveryMode, ArticleACommanderRow, getReceivingNeeds(), listProcurementNeeds(), Query, readRequirements(), Scope (+11 more)
 
-### Community 114 - "schemas/parametres.ts"
-Cohesion: 0.08
-Nodes (44): AUTH_COOKIE, cookieOptions, createAuthRouter(), ValidationError, Bucket, bucketKey(), buckets, clientKey() (+36 more)
+### Community 114 - "settingsStore.ts"
+Cohesion: 0.09
+Nodes (28): ApiParametres, Session, ValidationError, createSettingsRouter(), output(), parseDocumentsPdfSettings(), testDatabase(), publicHttpsSettings() (+20 more)
 
 ### Community 115 - "test-stock-transfers.ts"
-Cohesion: 0.06
-Nodes (36): alias, explicitDestination, explicitNull, invalidCurrentField, maximum, motif, noDestination, omittedSource (+28 more)
+Cohesion: 0.10
+Nodes (16): alias, explicitDestination, explicitNull, invalidCurrentField, maximum, motif, noDestination, omittedSource (+8 more)
 
-### Community 116 - "ClientRepository"
-Cohesion: 0.42
-Nodes (3): ClientRepository, clientWriteError(), mapClient()
+### Community 116 - "DevisRepository"
+Cohesion: 0.22
+Nodes (4): withSupplyTransaction(), DevisRepository, parseSnapshot(), generateDocumentNumber()
 
 ### Community 119 - "PdfPreviewDialog.tsx"
-Cohesion: 0.17
-Nodes (8): PdfPreviewDialog(), PdfPreviewProps, PdfPreviewRequest, PdfResult, PdfSource, PdfPage(), PdfPages(), PdfReader()
+Cohesion: 0.11
+Nodes (13): PdfPreviewDialog(), PdfPreviewProps, PdfPreviewRequest, PdfResult, PdfSource, PdfPage(), PdfPages(), PdfReader() (+5 more)
 
 ### Community 120 - "Social Image Design Guidance"
 Cohesion: 0.50
@@ -678,8 +675,8 @@ Cohesion: 0.67
 Nodes (4): xl, xl, $type, $value
 
 ### Community 123 - "server/index.ts"
-Cohesion: 0.10
-Nodes (53): express, zod, databaseSettings, db, hasDatabaseConfig, pool, UserRole, app (+45 more)
+Cohesion: 0.11
+Nodes (47): express, zod, databaseSettings, db, hasDatabaseConfig, pool, UserRole, AuthenticatedRequest (+39 more)
 
 ### Community 124 - "No Color Style Tokens"
 Cohesion: 0.67
@@ -688,10 +685,6 @@ Nodes (4): $type, $value, none, none
 ### Community 125 - "Common issues by impact"
 Cohesion: 0.50
 Nodes (4): Common issues by impact, Critical (fix immediately), Moderate (fix soon), Serious (fix before launch)
-
-### Community 126 - "TestNativeDesktopStackFreshness"
-Cohesion: 0.13
-Nodes (3): TestBm25CoreBehavior, _rows(), TestNativeDesktopStackFreshness
 
 ### Community 127 - "Testing checklist"
 Cohesion: 0.67
@@ -702,8 +695,8 @@ Cohesion: 0.25
 Nodes (4): client, Session, clientPatchSchema, clientSchema
 
 ### Community 129 - "pathlib"
-Cohesion: 0.06
-Nodes (10): test_sync_parses_bundled_starter_template(), format_brief(), format_results(), main(), main(), _run(), test_flags_hardcoded_hex_sharing_line_with_token(), test_token_only_line_reports_no_violation() (+2 more)
+Cohesion: 0.05
+Nodes (17): test_sync_parses_bundled_starter_template(), build_cip_prompt(), check_logo_required(), generate_cip_set(), generate_with_nano_banana(), load_env(), load_logo_image(), main() (+9 more)
 
 ### Community 130 - "Slide Visualization Guidelines"
 Cohesion: 0.67
@@ -718,16 +711,16 @@ Cohesion: 0.67
 Nodes (3): primary-hover, $type, $value
 
 ### Community 134 - "package.json"
-Cohesion: 0.14
-Nodes (13): allowScripts, esbuild@0.28.2, body-parser@^2.4.0, description, oxlint@^1.81.0, name, overrides, esbuild (+5 more)
+Cohesion: 0.12
+Nodes (15): allowScripts, esbuild@0.28.2, description, selfsigned@^5.5.0, @types/react@^19.2.18, @types/react-dom@^19.2.7, name, overrides (+7 more)
 
 ### Community 136 - "test-caisse-ui.mjs"
 Cohesion: 0.12
 Nodes (9): checks, denominations, errors, openingOutput, openingWrites, output, settingsOutput, settingsWrites (+1 more)
 
-### Community 137 - "test-commandes-fournisseurs.ts"
-Cohesion: 0.16
-Nodes (11): horaires, Session, api(), createNeed(), createOrder(), legacyOrder(), Need, receive() (+3 more)
+### Community 137 - "test-clients-ui.mjs"
+Cohesion: 0.12
+Nodes (12): checks, errors, fields, initial, output, check(), checks, errors (+4 more)
 
 ### Community 138 - "UI Styling Dependencies"
 Cohesion: 0.67
@@ -737,9 +730,9 @@ Nodes (3): UI Styling Test Dependencies, UI Styling Script Requirements, UI Styl
 Cohesion: 0.43
 Nodes (5): databaseUnavailable, DATABASE_CONNECTION_ERROR_CODES, isDatabaseUnavailable(), toHttpError(), unwrap()
 
-### Community 151 - "test-vente-totals-ui.mjs"
-Cohesion: 0.28
-Nodes (7): check(), checks, errors, euro(), output, totals(), writes
+### Community 151 - "seed.ts"
+Cohesion: 0.36
+Nodes (6): withInstallationConnection(), splitDrizzleKitStatements(), splitStatements(), SEED_FILES, SEEDED_TABLES, effectiveDatabaseSettings()
 
 ### Community 156 - "Correctifs de la revue intégrale — 14 novembre 2026"
 Cohesion: 0.25
@@ -754,7 +747,7 @@ Cohesion: 0.40
 Nodes (4): Captures, Contrat, Création et modification des fournisseurs — 6 novembre 2026, Vérification reproductible
 
 ### Community 160 - "toRepositoryError"
-Cohesion: 0.17
+Cohesion: 0.14
 Nodes (5): CommandeRepository, DocumentRepository, ReceptionRepository, toLine(), toRepositoryError()
 
 ### Community 161 - "Analyse du dépôt OpenStrass du 27 novembre 2026"
@@ -763,11 +756,7 @@ Nodes (8): 1. Un retrait de stock peut bloquer les transferts, 2. Le comptoir pe
 
 ### Community 162 - "pdfCommercial.ts"
 Cohesion: 0.07
-Nodes (38): setup(), allowedFontFiles, borderLayout, buildCommercialDefinition(), CommercialPdfDocument, CommercialPdfLine, fonts, formatCommercialDate() (+30 more)
-
-### Community 163 - "Clôture de caisse — 10 novembre 2026"
-Cohesion: 0.50
-Nodes (3): Clôture de caisse — 10 novembre 2026, Utilisation, Vérification reproductible
+Nodes (37): body, line, user, validateDocumentsPdfSettings(), allowedFontFiles, borderLayout, buildCommercialDefinition(), CommercialPdfDocument (+29 more)
 
 ### Community 165 - "Bon de livraison — modèle photographique"
 Cohesion: 0.40
@@ -778,16 +767,12 @@ Cohesion: 0.17
 Nodes (11): API, Concurrence et intégrité, Inventaire physique par référence, Migration et sauvegarde, Utilisation, Vérification reproductible, Stock by Location Design Specification, Authenticated Read-Only Locations API (+3 more)
 
 ### Community 167 - "test-client-numbers.ts"
-Cohesion: 0.22
-Nodes (4): client, Session, input(), clientUpdateSchema
+Cohesion: 0.25
+Nodes (3): client, Session, clientUpdateSchema
 
 ### Community 168 - "Création et modification des clients — 6 novembre 2026"
 Cohesion: 0.15
 Nodes (11): Captures, Correction Échap dans l'aperçu intégré, Création et modification des clients — 6 novembre 2026, Numéro de client, SIRET des professionnels, Vérification, Captures, Graphify et points de suivi (+3 more)
-
-### Community 171 - "test_relevance_evaluator.py"
-Cohesion: 0.11
-Nodes (3): TestFixtureValidation, TestMetricMath, TestThresholdGate
 
 ### Community 174 - "DesignSystemGenerator"
 Cohesion: 0.06
@@ -797,9 +782,9 @@ Nodes (13): DesignSystemGenerator, apply_decision_rules(), _object_without_dupli
 Cohesion: 0.67
 Nodes (3): ring, $type, $value
 
-### Community 177 - "Personnalisation des documents PDF"
-Cohesion: 0.40
-Nodes (5): API, stockage et droits, Personnalisation des documents PDF, Présentation et invariants, Utilisation, Vérification
+### Community 177 - "schemas/parametres.ts"
+Cohesion: 0.11
+Nodes (15): API, stockage et droits, Personnalisation des documents PDF, Présentation et invariants, Utilisation, Vérification, DOCUMENTS_PDF_LIMITS, DocumentsPdfLogo, documentsPdfLogoSchema (+7 more)
 
 ### Community 178 - "pdfjs-dist"
 Cohesion: 0.67
@@ -814,8 +799,8 @@ Cohesion: 0.67
 Nodes (4): caisseOuvertureComptageSchema(), caisseOuvertureSchema(), optionalText(), fondsCaisseSchema()
 
 ### Community 196 - "Consultation des PDF dans l’application — 28 novembre 2026"
-Cohesion: 0.29
-Nodes (4): Documents et rendu natif, Interface, Preuves de personnalisation des documents PDF, Reproduction
+Cohesion: 0.17
+Nodes (9): test:errors, test:parametres, test:pdf, Alertes GitHub Code Scanning du 4 décembre 2026, Consultation des PDF dans l’application — 28 novembre 2026, Documents et rendu natif, Interface, Preuves de personnalisation des documents PDF (+1 more)
 
 ### Community 198 - "toNullableNumber"
 Cohesion: 0.67
@@ -831,8 +816,8 @@ Nodes (8): Autres défauts confirmés, R08 — P2 — Le journal soustrait deux 
 
 ## Knowledge Gaps
 - **92 isolated node(s):** `RFC-5321`, `./server/services/settingsStore.ts`, `Banner Design Skill`, `Documentation Workflow and Formats`, `Code Documenter Skill` (+87 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1717 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **61 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1754 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **60 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Work-memory lessons
 
@@ -847,8 +832,8 @@ Nodes (8): Autres défauts confirmés, R08 — P2 — Le journal soustrait deux 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `OpenStrass Project Handoff` connect `Project Handoff Documentation` to `PdfmakeInstance`, `pdfCommercial.ts`, `Clôture de caisse — 10 novembre 2026`, `correctifs-revue-2026-11-14.md`, `NPM Build And Database Scripts`, `Inventaire physique par référence`, `OpenStrass Initial Requirements`, `Création et modification des clients — 6 novembre 2026`, `OpenStrass`, `Audit des fichiers inutiles — 13 novembre 2026`, `test-pdf-commercial.ts`, `review-accessibility-ui.mjs`, `Security Review Findings`, `devis.md`, `Analyse de Microsoft TokenEconomizer`, `Création et modification des fournisseurs — 6 novembre 2026`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+- **Why does `OpenStrass Project Handoff` connect `Project Handoff Documentation` to `PdfmakeInstance`, `NPM Build And Database Scripts`, `correctifs-revue-2026-11-14.md`, `toErrorMessage`, `Inventaire physique par référence`, `Consultation des PDF dans l’application — 28 novembre 2026`, `OpenStrass Initial Requirements`, `Création et modification des clients — 6 novembre 2026`, `OpenStrass`, `test-pdf-commercial.ts`, `schemas/parametres.ts`, `Audit des fichiers inutiles — 13 novembre 2026`, `review-accessibility-ui.mjs`, `Security Review Findings`, `devis.md`, `Analyse de Microsoft TokenEconomizer`, `Création et modification des fournisseurs — 6 novembre 2026`?**
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Are the 2 inferred relationships involving `TailwindConfigGenerator` (e.g. with `TestGeneratedConfigIsValidJs` and `TestTailwindConfigGenerator`) actually correct?**
   _`TailwindConfigGenerator` has 2 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-5321`, `./server/services/settingsStore.ts`, `Banner Design Skill` to the rest of the system?**
@@ -859,5 +844,5 @@ _Questions this graph is uniquely positioned to answer:_
   _High betweenness centrality (0.030) - this node is a cross-community bridge._
 - **Should `scripts/core.py` be split into smaller, more focused modules?**
   _Cohesion score 0.05563093622795115 - nodes in this community are weakly interconnected._
-- **Why does `scripts` connect `NPM Build And Database Scripts` to `Project Handoff Documentation`, `OpenStrass`, `package.json`?**
-  _High betweenness centrality (0.024) - this node is a cross-community bridge._
+- **Why does `mysql2` connect `mysql2` to `test-client-siret.ts`, `package.json`, `test-documents-pdf-unit.ts`, `seed.ts`, `RepositoryError`, `server/index.ts`, `test-client-numbers.ts`, `test-fiscal-integrity.ts`, `test-fournisseurs.ts`, `test-inventaires.ts`, `dependencies`, `ref_node_path`, `ArticleRepository`, `test-devis.ts`, `parametreRepository.ts`, `devisRepository.ts`, `settingsStore.ts`, `test-stock-transfers.ts`, `server/index.ts`?**
+  _High betweenness centrality (0.025) - this node is a cross-community bridge._
