@@ -93,7 +93,7 @@ type UseCatalogueResult = {
   offline: boolean
   reload: () => void
   create: (article: Article) => Promise<Article | null>
-  update: (article: Article) => Promise<Article | null>
+  update: (article: Article & { quantiteAvant: number }) => Promise<Article | null>
   remove: (reference: string) => Promise<boolean>
 }
 
@@ -184,7 +184,7 @@ export function useCatalogue(): UseCatalogueResult {
   )
 
   const update = useCallback(
-    (article: Article) =>
+    (article: Article & { quantiteAvant: number }) =>
       write(
         () => api.put<Article>(`/articles/${encodeURIComponent(article.reference)}`, article),
         (updated) => setArticles((prev) => upsertByReference(prev, updated)),

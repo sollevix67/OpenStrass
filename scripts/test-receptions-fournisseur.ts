@@ -2,6 +2,7 @@
 import { deepEqual, equal, ok } from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise'
+import type { ArticleRow } from '../server/repositories/articleRepository.js'
 import { dateParis } from '../server/services/documentNumbers.js'
 import { createTestEnvironment } from './lib/test-environment.js'
 
@@ -64,6 +65,7 @@ try {
   }
   const qty = (ligne: number, quantite: number) => ({ ligne, quantite })
   const orderPath = (id: number) => `/commandes-fournisseurs/${id}/receptions`
+  const cancelOrder = (id: number) => request('POST', `/commandes-fournisseurs/${id}/annuler`)
 
   const commonId = await createArticle('ACHAT-HORS-ORDRE')
   const first = await createNeed('ACHAT-HORS-ORDRE', 5)
@@ -164,6 +166,57 @@ try {
   console.log('OK Refus des doubles lignes et dépassements, annulation intégrale sur erreur d’audit, concurrence et dépôt dans le premier emplacement actif')
   console.log('OK Protection de la réception, de son en-tête et de ses lignes dans les routes historiques')
 
+  const cancelledArticle = await createArticle('ACHAT-RELIQUAT-ANNULE')
+  const cancelledNeed = await createNeed('ACHAT-RELIQUAT-ANNULE', 5)
+  const cancelledOrder = await createOrder([cancelledNeed])
+  const articlePath = '/articles/ACHAT-RELIQUAT-ANNULE'
+  const articleBefore = await api<ArticleRow>(200, 'GET', articlePath)
+  const partialKey = randomUUID()
+  const partialReceipt = await receive(cancelledOrder.id, [qty(1, 2)], partialKey)
+  const partialLines = await receiptLines(partialReceipt.receptionId)
+  equal(partialLines[0].quantiteAttribuee, 2)
+  const renamed = await api<ArticleRow>(200, 'PUT', articlePath, {
+    ...articleBefore, designation: 'Désignation après réception', quantiteAvant: articleBefore.quantite,
+  })
+  equal(renamed.quantite, 2)
+  await connection.query(`CREATE TRIGGER test_rollback_annulation BEFORE INSERT ON journal_actions
+    FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Échec de l’audit d’annulation'`)
+  try {
+    equal((await cancelOrder(cancelledOrder.id)).status, 500)
+    equal((await rows('SELECT statut FROM commandes_fournisseurs WHERE id = ?', [cancelledOrder.id]))[0].statut, 'partielle')
+  } finally {
+    await connection.query('DROP TRIGGER test_rollback_annulation')
+  }
+  ok(!(await api<Need[]>(200, 'GET', '/articles-a-commander')).some((need) => need.id === cancelledNeed.id))
+  const cancellations = await Promise.all([cancelOrder(cancelledOrder.id), cancelOrder(cancelledOrder.id)])
+  deepEqual(cancellations.map((response) => response.status), [204, 204])
+  const stockAfterCancellation = await rows('SELECT quantity FROM stock_balances WHERE reference_id = ?', [cancelledArticle])
+  equal(stockAfterCancellation[0].quantity, 2)
+  equal((await rows('SELECT quantite_recue FROM commande_four_lines WHERE commande_id = ?', [cancelledOrder.id]))[0].quantite_recue, 2)
+  equal((await rows('SELECT statut FROM commandes_fournisseurs WHERE id = ?', [cancelledOrder.id]))[0].statut, 'annulée')
+  equal((await rows("SELECT COUNT(*) AS n FROM journal_actions WHERE entite = 'commandes_fournisseurs' AND entite_id = ? AND action = 'modification'", [String(cancelledOrder.id)]))[0].n, 1)
+  const reappeared = (await api<Need[]>(200, 'GET', '/articles-a-commander')).find((need) => need.id === cancelledNeed.id)
+  equal(reappeared?.quantite, 3)
+  equal((await receive(cancelledOrder.id, [qty(1, 2)], partialKey)).receptionId, partialReceipt.receptionId)
+  deepEqual(await receiptLines(partialReceipt.receptionId), partialLines)
+  await api(409, 'POST', orderPath(cancelledOrder.id), { cleOperation: randomUUID(), articles: [qty(1, 3)] })
+  const replacement = await createOrder([reappeared!])
+  await receive(replacement.id, [qty(1, 3)])
+  equal((await cancelOrder(replacement.id)).status, 409)
+  console.log('OK Annulation du reliquat une seule fois, attributions préservées et besoin réapparu')
+
+  const competingArticle = await createArticle('ACHAT-ANNULATION-CONCURRENTE')
+  const competingOrder = await createOrder([await createNeed('ACHAT-ANNULATION-CONCURRENTE', 3)])
+  const [cancel, delivery] = await Promise.all([
+    cancelOrder(competingOrder.id),
+    request('POST', orderPath(competingOrder.id), { cleOperation: randomUUID(), articles: [qty(1, 3)] }),
+  ])
+  const cancelled = cancel.status === 204
+  deepEqual([cancel.status, delivery.status], cancelled ? [204, 409] : [409, 201])
+  equal((await rows('SELECT statut FROM commandes_fournisseurs WHERE id = ?', [competingOrder.id]))[0].statut, cancelled ? 'annulée' : 'reçue')
+  equal((await rows('SELECT quantity FROM stock_balances WHERE reference_id = ?', [competingArticle]))[0].quantity, cancelled ? 0 : 3)
+  console.log('OK Annulation et dernière réception concurrentes aboutissent à un seul résultat')
+
   const legacyArticle = await createArticle('ACHAT-ANCIEN')
   async function legacyOrder(statut: string) {
     const [order] = await connection.execute<ResultSetHeader>(
@@ -178,6 +231,7 @@ try {
   const unknown = await legacyOrder('partielle')
   const unknownBalance = await api<{ error: string }>(409, 'POST', orderPath(unknown), { cleOperation: randomUUID(), articles: [qty(1, 1)] })
   equal(unknownBalance.error, 'RELIQUAT_HISTORIQUE_INCONNU')
+  equal((await cancelOrder(unknown)).status, 409)
   equal((await rows('SELECT quantity FROM stock_balances WHERE reference_id = ?', [legacyArticle]))[0].quantity, 0)
   equal((await rows('SELECT COUNT(*) AS n FROM receptions WHERE commande_fournisseur_id = ?', [unknown]))[0].n, 0)
   const known = await legacyOrder('envoyée')

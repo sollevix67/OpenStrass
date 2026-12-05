@@ -87,8 +87,8 @@ function roleLabel(role: string): string {
 }
 
 function AppContent() {
-  const { dashboard, apiMode, error, lastUpdated, refresh } = useDashboard()
   const { user, status, signOut } = useAuth()
+  const { dashboard, apiMode, error, lastUpdated, refresh } = useDashboard(status === 'authenticated')
   const [mobileNav, setMobileNav] = useState(false)
   const mobileMenuRef = useRef<HTMLButtonElement>(null)
   const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme())

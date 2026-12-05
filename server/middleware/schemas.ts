@@ -376,6 +376,8 @@ export const receptionHeadPatchSchema = z.object({
 
 export const venteBodySchema = z
   .object({
+    cleOperation: z.uuid('La clé de vente est invalide.').toLowerCase().optional(),
+    sessionId: z.number().int().positive().optional(),
     clientId: z.number({ message: 'Le client est requis.' }).int().positive().nullable().optional(),
     dateVente: dateTimeISO('La date de la vente'),
     modePaiement: z.enum(PAYMENT_MODES, { message: 'Mode de paiement invalide.' }),

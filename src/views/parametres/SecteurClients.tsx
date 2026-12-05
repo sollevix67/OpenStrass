@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { DataTable, type ColumnDef } from '../../components/DataTable'
 import { useRemoteValue } from '../../hooks/useRemoteValue'
+import { invalidateReferentials } from '../../hooks/useReferentials'
 import { api, toErrorMessage } from '../../services/api'
 import type { ApiClient } from '../../services/contracts'
 import type { Referentiel } from '../../schemas/parametres'
@@ -13,7 +14,11 @@ export default function SecteurClients({ secteurs }: { secteurs: Referentiel[] }
   async function assign(client: ApiClient, value: string) {
     if (pending.current) return
     pending.current = true; setBusy(true); setSaveError(null)
-    try { await api.put(`/clients/${client.id}`, { secteurId: value ? Number(value) : null }); reload() }
+    try {
+      await api.put(`/clients/${client.id}`, { secteurId: value ? Number(value) : null })
+      invalidateReferentials(['/clients'])
+      reload()
+    }
     catch (cause) { setSaveError(toErrorMessage(cause)) }
     finally { pending.current = false; setBusy(false) }
   }

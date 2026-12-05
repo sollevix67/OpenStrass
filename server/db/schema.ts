@@ -31,6 +31,7 @@ import {
   timestamp,
   boolean,
   primaryKey,
+  foreignKey,
   index,
   uniqueIndex,
   json,
@@ -446,6 +447,9 @@ export const ventes = mysqlTable(
     id: int('id', { unsigned: true }).primaryKey().autoincrement(),
     client_id: int('client_id', { unsigned: true })
       .references(() => clients.id, { onDelete: 'set null' }),
+    client_snapshot: json('client_snapshot'),
+    cle_operation: char('cle_operation', { length: 36 }),
+    empreinte_operation: char('empreinte_operation', { length: 64 }),
     /**
      * Session de caisse ayant enregistre la vente. Nullable pour rester
      * compatible avec l'historique deja present, mais toute nouvelle vente
@@ -488,6 +492,7 @@ export const ventes = mysqlTable(
     index('idx_ventes_date').on(table.date_vente),
     index('idx_ventes_session').on(table.session_id),
     index('idx_ventes_fingerprint').on(table.fingerprint),
+    uniqueIndex('uq_ventes_cle_operation').on(table.cle_operation),
   ],
 )
 
@@ -642,9 +647,7 @@ export const livraisons = mysqlTable(
   'livraisons',
   {
     id: int('id', { unsigned: true }).primaryKey().autoincrement(),
-    commande_id: int('commande_id', { unsigned: true })
-      .notNull()
-      .references(() => commandes.id, { onDelete: 'cascade' }),
+    commande_id: int('commande_id', { unsigned: true }).notNull(),
     transporteur: varchar('transporteur', { length: 128 }).notNull(),
     date_expedition: date('date_expedition', { mode: 'string' }).notNull(),
     date_livraison_prevue: date('date_livraison_prevue', { mode: 'string' }).notNull(),
@@ -654,7 +657,11 @@ export const livraisons = mysqlTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (table) => [index('idx_livraisons_commande').on(table.commande_id)],
+  (table) => [
+    index('idx_livraisons_commande').on(table.commande_id),
+    foreignKey({ name: 'fk_livraisons_commande', columns: [table.commande_id], foreignColumns: [commandes.id] })
+      .onDelete('restrict'),
+  ],
 )
 
 // ---------------------------------------------------------------------------

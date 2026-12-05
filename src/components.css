@@ -74,6 +74,7 @@
 .table-wrap tbody tr:hover { background: var(--color-surface-sunken); }
 .table-wrap .row-warning { background: var(--status-warning-bg); }
 .table-wrap .row-editing { background: var(--status-info-bg); }
+.table-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; }
 .reference, .stock-reference { color: var(--color-primary); font-family: var(--font-mono); font-size: 12px; font-weight: 500; }
 .item-name { color: var(--text-strong); }
 .location-tag { color: var(--text-muted); font-size: 11px; }

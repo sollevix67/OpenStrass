@@ -63,7 +63,10 @@ function readCookie(request: Request, name: string): string | null {
   if (typeof header !== 'string') return null
   for (const part of header.split(';')) {
     const [key, ...rest] = part.trim().split('=')
-    if (key === name) return decodeURIComponent(rest.join('=')) || null
+    if (key === name) {
+      try { return decodeURIComponent(rest.join('=')) || null }
+      catch { return null }
+    }
   }
   return null
 }
@@ -82,6 +85,13 @@ export function issueCsrfCookie(response: Response, secure: boolean): string {
     maxAge: 12 * 60 * 60 * 1000,
   })
   return token
+}
+
+/** La restauration d’une session conserve le jeton des autres onglets. */
+export function restoreCsrfCookie(request: Request, response: Response, secure: boolean): string {
+  const token = readCookie(request, CSRF_COOKIE)
+  if (token?.length === TOKEN_BYTES * 2 && /^[a-f0-9]+$/.test(token)) return token
+  return issueCsrfCookie(response, secure)
 }
 
 /** Nom du cookie CSRF, pour que le client puisse le lire. */

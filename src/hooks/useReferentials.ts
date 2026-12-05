@@ -23,6 +23,7 @@ import type { ApiClient, ApiCommande, ApiVente } from '../services/contracts'
 type CacheEntry = { data: unknown[] | null; promise: Promise<unknown[]> | null }
 
 const cache = new Map<string, CacheEntry>()
+const changes = new EventTarget()
 
 /**
  * Requete memoisee par chemin.
@@ -41,7 +42,7 @@ function fetchOnce(path: string): Promise<unknown[]> {
 
   const promise = api
     // La requête appartient au cache, pas à l'un des composants abonnés.
-    .get<unknown[]>(path)
+    .get<unknown[]>(path, { query: { selection: path === '/commandes' || path === '/ventes' ? true : undefined } })
     .then((data) => (Array.isArray(data) ? data : []))
     .then((data) => {
       const entry = cache.get(path)
@@ -66,7 +67,10 @@ export function invalidateReferentials(paths?: string[]): void {
     cache.clear()
     return
   }
-  for (const path of paths) cache.delete(path)
+  for (const path of paths) {
+    cache.delete(path)
+    changes.dispatchEvent(new Event(path))
+  }
 }
 
 /**
@@ -81,13 +85,21 @@ function useReferential<T>(path: string): T[] {
 
   useEffect(() => {
     let active = true
+    let latest: Promise<unknown[]>
 
-    void fetchOnce(path).then((data) => {
-      if (active) setFetched({ path, rows: data as T[] })
-    })
+    const load = () => {
+      const pending = fetchOnce(path)
+      latest = pending
+      void pending.then((data) => {
+        if (active && latest === pending) setFetched({ path, rows: data as T[] })
+      })
+    }
+    load()
+    changes.addEventListener(path, load)
 
     return () => {
       active = false
+      changes.removeEventListener(path, load)
     }
   }, [path])
 
@@ -103,11 +115,11 @@ export function useClientOptions(): ApiClient[] {
 }
 
 /** Commandes, pour rattacher une livraison a sa commande. */
-export function useCommandeOptions(): ApiCommande[] {
-  return useReferential<ApiCommande>('/commandes')
+export function useCommandeOptions(): Array<Pick<ApiCommande, 'id' | 'dateCommande'>> {
+  return useReferential<Pick<ApiCommande, 'id' | 'dateCommande'>>('/commandes')
 }
 
 /** Ventes, pour rattacher un retour a la vente d'origine. */
-export function useVenteOptions(): ApiVente[] {
-  return useReferential<ApiVente>('/ventes')
+export function useVenteOptions(): Array<Pick<ApiVente, 'id' | 'clientId' | 'dateVente'>> {
+  return useReferential<Pick<ApiVente, 'id' | 'clientId' | 'dateVente'>>('/ventes')
 }

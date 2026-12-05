@@ -36,6 +36,7 @@ export type ArticleInput = {
   category: string
   prixUnitaireHT: number
   quantite: number
+  quantiteAvant?: number
   minimum: number
   emplacement?: string  // Optionnel: code hiérarchique si connu à la création
   description?: string
@@ -146,10 +147,17 @@ export class ArticleRepository {
   }
 
   private async writeStock(
-    connection: PoolConnection, articleId: number, change: Pick<ArticleInput, 'quantite' | 'minimum'> | { delta: number },
+    connection: PoolConnection, articleId: number, change: Pick<ArticleInput, 'quantite' | 'quantiteAvant' | 'minimum'> | { delta: number },
   ) {
     const { totalQuantity, unallocatedQuantity, inconsistent } = await lockArticleStock(connection, articleId)
-    const quantity = 'delta' in change ? totalQuantity + change.delta : change.quantite
+    let quantity = 'delta' in change ? totalQuantity + change.delta : change.quantite
+    if (!('delta' in change) && change.quantiteAvant !== undefined) {
+      if (change.quantite === change.quantiteAvant) {
+        quantity = totalQuantity
+      } else if (change.quantiteAvant !== totalQuantity) {
+        throw new RepositoryError(409, 'STOCK_CHANGED', 'La quantité a changé depuis l’ouverture de cette fiche. Actualisez le stock avant de la modifier.')
+      }
+    }
     const delta = quantity - totalQuantity
     if (delta !== 0) {
       if (inconsistent) {

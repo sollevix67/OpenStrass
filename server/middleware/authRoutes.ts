@@ -14,7 +14,7 @@ import { Router } from 'express'
 import { AUTH_COOKIE, authenticate, issueToken, requireAuth, type AuthenticatedRequest } from './auth.js'
 import { handler, parseBody } from './crud.js'
 import { loginBodySchema } from './schemas.js'
-import { issueCsrfCookie, rateLimit, CSRF_COOKIE_NAME } from './csrf.js'
+import { issueCsrfCookie, restoreCsrfCookie, rateLimit, CSRF_COOKIE_NAME } from './csrf.js'
 import { getSettings } from '../services/settingsStore.js'
 import { verifyTurnstile } from '../services/turnstile.js'
 
@@ -108,9 +108,7 @@ export function createAuthRouter(): Router {
     handler(async (request, response) => {
       // requireAuth relit le compte : identité actuelle et droits vérifiés.
       const user = (request as AuthenticatedRequest).user!
-      // Renouvelle le jeton CSRF à chaque vérification : après un expiration
-      // de session, l'ancien couple cookie/jeton ne doit pas rester valable.
-      const csrf = issueCsrfCookie(response, useSecureCookies)
+      const csrf = restoreCsrfCookie(request, response, useSecureCookies)
       response.json({ user, csrfToken: csrf })
     }),
   )

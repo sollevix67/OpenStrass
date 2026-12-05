@@ -70,7 +70,6 @@ export default function FournisseursView() {
   const { rows, loading, saving, error, offline, reload, create, update, remove } = useResource<ApiFournisseur>({
     path: '/fournisseurs',
     sort: byNom,
-    allowOfflineWrites: false,
   })
 
   // `register` de RHF est contravariant sur le nom de champ : on elargit

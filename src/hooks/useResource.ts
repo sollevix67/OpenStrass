@@ -13,6 +13,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, isAbortError, toErrorMessage, ApiError } from '../services/api'
 import { isApiUnavailable } from '../services/resilience'
+import { invalidateReferentials } from './useReferentials'
+
+export type ResourcePagination = {
+  page: number
+  hasNext: boolean
+  setPage: (page: number) => void
+}
 
 export type ResourceState<TRow> = {
   rows: TRow[]
@@ -25,6 +32,7 @@ export type ResourceState<TRow> = {
   create: (payload: unknown) => Promise<TRow | null>
   update: (id: number, payload: unknown) => Promise<TRow | null>
   remove: (id: number) => Promise<boolean>
+  pagination?: ResourcePagination
 }
 
 type Options<TRow> = {
@@ -34,8 +42,7 @@ type Options<TRow> = {
   fallback?: TRow[]
   /** Tri applique a la liste renvoyee. */
   sort?: (rows: TRow[]) => TRow[]
-  /** Autorise explicitement le repli local ; les écritures exigent l'API par défaut. */
-  allowOfflineWrites?: boolean
+  paginated?: boolean
 }
 
 /**
@@ -52,7 +59,7 @@ function shouldDegrade(error: unknown): boolean {
 }
 
 export function useResource<TRow extends { id: number }>(options: Options<TRow>): ResourceState<TRow> {
-  const { path, fallback = [], sort, allowOfflineWrites = false } = options
+  const { path, fallback = [], sort, paginated = false } = options
 
   const [rows, setRows] = useState<TRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -60,12 +67,23 @@ export function useResource<TRow extends { id: number }>(options: Options<TRow>)
   const [error, setError] = useState<string | null>(null)
   const [offline, setOffline] = useState(false)
   const [nonce, setNonce] = useState(0)
+  const [page, setPageIndex] = useState(1)
+  const [hasNext, setHasNext] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
 
   const reload = useCallback(() => {
+    abortRef.current?.abort()
     setLoading(true)
     setNonce((value) => value + 1)
   }, [])
+
+  const setPage = useCallback((next: number) => {
+    if (next < 1 || next === page) return
+    abortRef.current?.abort()
+    setRows([])
+    setLoading(true)
+    setPageIndex(next)
+  }, [page])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -73,28 +91,38 @@ export function useResource<TRow extends { id: number }>(options: Options<TRow>)
     abortRef.current = controller
 
     api
-      .get<TRow[]>(path, { signal: controller.signal })
+      .get<TRow[] | { rows: TRow[]; hasNext: boolean }>(paginated ? `${path}?page=${page}` : path, { signal: controller.signal })
       .then((data) => {
-        const list = Array.isArray(data) ? data : []
+        if (controller.signal.aborted) return
+        const list = Array.isArray(data) ? data : data?.rows ?? []
+        if (paginated && page > 1 && list.length === 0) {
+          setPage(page - 1)
+          return
+        }
+        setHasNext(!Array.isArray(data) && data?.hasNext === true)
         setRows(sort ? sort(list) : list)
         setError(null)
         setOffline(false)
       })
       .catch((cause: unknown) => {
-        if (isAbortError(cause)) return
-        setRows(sort ? sort(fallback) : fallback)
+        if (controller.signal.aborted || isAbortError(cause)) return
+        const fallbackRows = sort ? sort(fallback) : fallback
+        setRows((current) => current.length ? current : fallbackRows)
         setError(toErrorMessage(cause))
         setOffline(shouldDegrade(cause))
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
+        if (abortRef.current === controller) {
+          abortRef.current = null
+          if (!controller.signal.aborted) setLoading(false)
+        }
       })
 
     return () => controller.abort()
     // `sort` est recrée à chaque rendu par l'appelant : on l'exclut
     // deliberement, sinon la liste se rechargerait sans fin.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, nonce])
+  }, [path, nonce, paginated, page, setPage])
 
   /** Remplace la ligne `id` dans l'état local, ou l'ajoute en fin de liste. */
   const applyUpsert = useCallback((row: TRow) => {
@@ -105,27 +133,20 @@ export function useResource<TRow extends { id: number }>(options: Options<TRow>)
     })
   }, [sort])
 
-  /**
-   * Exécute une écriture. Si le repli hors ligne est autorisé, l'état local
-   * est mis à jour en cas d'API indisponible. Sinon, la liste reste intacte
-   * et l'erreur est renvoyée pour permettre une nouvelle tentative.
-   */
   const write = useCallback(
-    async <T,>(run: () => Promise<T>, apply: (result: T) => void, offlinePatch: T | null): Promise<T | null> => {
+    async <T,>(run: () => Promise<T>, apply: (result: T) => void): Promise<T | null> => {
       setSaving(true)
       try {
         const result = await run()
+        // Une lecture déjà partie peut contenir un état antérieur à cette écriture.
+        if (paginated || abortRef.current) reload()
         apply(result)
+        invalidateReferentials([path])
         setError(null)
         setOffline(false)
         return result
       } catch (cause) {
         if (isAbortError(cause)) return null
-        if (allowOfflineWrites && shouldDegrade(cause) && offlinePatch !== null) {
-          apply(offlinePatch)
-          setOffline(true)
-          return offlinePatch
-        }
         if (shouldDegrade(cause) && !(cause instanceof ApiError && cause.status === 404)) setOffline(true)
         setError(toErrorMessage(cause))
         return null
@@ -133,61 +154,35 @@ export function useResource<TRow extends { id: number }>(options: Options<TRow>)
         setSaving(false)
       }
     },
-    [allowOfflineWrites],
+    [paginated, path, reload],
   )
 
   const create = useCallback(
-    async (payload: unknown): Promise<TRow | null> => {
-      const created = await write<TRow>(
-        () => api.post<TRow>(path, payload),
-        applyUpsert,
-        // En mode local, on fabrique un identifiant negatif : les ids de
-        // l'API restent positifs, donc pas de collision apres rechargement.
-        { id: -Date.now(), ...(payload as object) } as TRow,
-      )
-      return created
-    },
-    [path, write, applyUpsert],
+    (payload: unknown) => write(() => api.post<TRow>(path, payload), (row) => {
+      if (paginated) setPage(1)
+      applyUpsert(row)
+    }),
+    [path, write, paginated, setPage, applyUpsert],
   )
 
   const update = useCallback(
-    async (id: number, payload: unknown): Promise<TRow | null> => {
-      const current = rows.find((item) => item.id === id) ?? null
-      const merged = { ...(current ?? {}), ...(payload as object), id } as TRow
-      return write<TRow>(
-        () => api.put<TRow>(`${path}/${id}`, payload),
-        applyUpsert,
-        merged,
-      )
-    },
-    [path, rows, write, applyUpsert],
+    (id: number, payload: unknown) => write(() => api.put<TRow>(`${path}/${id}`, payload), applyUpsert),
+    [path, write, applyUpsert],
   )
 
   const remove = useCallback(
-    async (id: number): Promise<boolean> => {
-      setSaving(true)
-      try {
+    async (id: number) => {
+      const removed = await write(async () => {
         await api.delete(`${path}/${id}`)
-        setRows((current) => current.filter((item) => item.id !== id))
-        setError(null)
-        setOffline(false)
         return true
-      } catch (cause) {
-        if (isAbortError(cause)) return false
-        if (allowOfflineWrites && shouldDegrade(cause)) {
-          setRows((current) => current.filter((item) => item.id !== id))
-          setOffline(true)
-          return true
-        }
-        if (shouldDegrade(cause) && !(cause instanceof ApiError && cause.status === 404)) setOffline(true)
-        setError(toErrorMessage(cause))
-        return false
-      } finally {
-        setSaving(false)
-      }
+      }, () => setRows((current) => current.filter((item) => item.id !== id)))
+      return removed === true
     },
-    [path, allowOfflineWrites],
+    [path, write],
   )
 
-  return { rows, loading, saving, error, offline, reload, create, update, remove }
+  return {
+    rows, loading, saving, error, offline, reload, create, update, remove,
+    pagination: paginated ? { page, hasNext, setPage } : undefined,
+  }
 }

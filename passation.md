@@ -1155,3 +1155,49 @@ récursif des deux dossiers `openstrass-audit-mariadb-*` sous `%TEMP%`.
 Le [graphe Graphify](graphify-out/graph.html) indexe la révision auditée et
 la présente section. La charge réelle en dépôt, les outils Python de design
 et les recettes sur certificat, Cloudflare et Zebra restent hors des essais.
+
+## Corrections de l’audit qualité du 5 décembre 2026
+
+Reprise sur `310d49a` après lecture de la passation et interrogation de Graphify.
+Le lot couvre les seize points numérotés. Les travaux sont répartis entre
+ventes et archives, stock et achats, documents et pagination, puis sessions,
+référentiels et chargement de l’interface. Une migration commune regroupera
+les changements de schéma. Les essais SQL utilisent des bases jetables.
+
+La migration 0014 ajoute trois colonnes facultatives aux ventes et un index
+unique de rejeu. Elle remplace la contrainte de livraison par `ON DELETE RESTRICT`.
+L’application puis le rejeu du SQL sur des ventes et livraisons historiques
+conservent leurs données. `db:generate` retrouve un schéma à jour.
+
+Les suites SQL vérifient le rejeu d’une vente après clôture, les archives à la
+frontière de l’année de Paris, le client figé sur la facture, la concurrence des
+retours et l’annulation du dernier reliquat fournisseur. Les pages de
+50 documents ont été relues sur un lot de 53 retours de même date. Les sélecteurs
+chargent des résumés avec l’historique complet. Le tri de colonne s’applique
+à la page affichée.
+
+La restauration de session préserve le jeton CSRF valide partagé par les
+onglets. Les écritures confirmées invalident le référentiel concerné et une
+lecture antérieure ne peut plus remplacer le résultat. Le tableau de bord
+suspend ses appels hors session et dans un onglet masqué. Le quota par défaut
+est de 600 requêtes par IP en 15 minutes, avec priorité à la valeur enregistrée.
+
+Le build, Oxlint, le mapping SQL et les suites PDF passent. MariaDB 11.4.5
+jetable valide 155 contrôles API, 59 de sécurité, 12 groupes Ventes/Caisse,
+10 Documents PDF, 20 transferts Stock, 14 Inventaire, 27 Devis,
+les réceptions et commandes fournisseurs, et 8 groupes Paramètres unitaires
+plus 9 d’intégration. L’installation passe à la relance isolée après un
+premier délai dépassé pendant le rejeu des exemples.
+
+Chromium valide 71 contrôles Comptoir, 549 contrôles de formulaires et 63
+contrôles de revue frontend en développement et en production. Les essais
+fournisseurs couvrent le bureau, le mobile 375 px et les rôles. La recette
+confirme aussi la reprise d’une vente après rechargement, l’absence de sondage
+en onglet masqué et l’affichage d’un client créé après une lecture retardée.
+
+Les bases de recette ont été supprimées, l’instance arrêtée et son fichier
+de connexion supprimé. Le contrôle automatique a refusé le nettoyage
+récursif du dossier temporaire de captures simulées des documents. Sur une
+installation existante, sauvegarder puis appliquer
+[0014](database/drizzle/0014_audit_qualite.sql) avec `npm run db:migrate`
+et redémarrer l’API.

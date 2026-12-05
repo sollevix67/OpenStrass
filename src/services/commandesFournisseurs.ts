@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { api, ApiError } from './api'
+import { api } from './api'
 import type { ApiCommandeFournisseur } from './contracts'
 
 const id = z.number().int().positive()
@@ -17,15 +17,7 @@ const operationSchema = z.discriminatedUnion('type', [
 
 export type OperationFournisseur = z.infer<typeof operationSchema>
 
-export function cleOperation(): string {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  // getRandomValues est aussi disponible sur le réseau local en HTTP.
-  const bytes = crypto.getRandomValues(new Uint8Array(16))
-  bytes[6] = (bytes[6] & 0x0f) | 0x40
-  bytes[8] = (bytes[8] & 0x3f) | 0x80
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')
-  return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-')
-}
+export { cleOperation, confirmationIncertaine } from './rejeuOperation'
 
 export async function transmettreOperation(operation: OperationFournisseur): Promise<string> {
   if (operation.type === 'commande') {
@@ -39,10 +31,6 @@ export async function transmettreOperation(operation: OperationFournisseur): Pro
     cleOperation: operation.cle, articles: operation.articles,
   })
   return `Réception n° ${receptionId} enregistrée pour la commande n° ${operation.commandeId}.`
-}
-
-export function confirmationIncertaine(cause: unknown) {
-  return !(cause instanceof ApiError) || cause.status === 0 || cause.status === 408 || cause.status >= 500
 }
 
 /** Seules les opérations envoyées en attente de confirmation survivent au rechargement de l’onglet. */

@@ -168,7 +168,7 @@ export const cartLineSchema = documentLineSchema
  * lignes. Le formulaire ne vérifie donc que la règle « montant encaissé >=
  * total », que `venteContext` replique cote client.
  */
-const venteBase = z.object({
+export const venteBase = z.object({
   clientId: optionalRef('Le client'),
   dateVente: dateTimeISO('La date de vente'),
   modePaiement: z.enum(['espèces', 'carte', 'chèque'], { message: 'Mode de paiement invalide.' }),

@@ -1,9 +1,15 @@
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise'
-import type { DeliveryMode } from '../db/schema.js'
-import { toRepositoryError } from './simpleRepositories.js'
+import type { DeliveryMode, SupplierOrderStatus } from '../db/schema.js'
+import { RepositoryError, toRepositoryError } from './simpleRepositories.js'
 
 type Query = Pick<PoolConnection, 'query'>
 type Scope = { commandeId: number } | { besoinIds: number[] }
+type LockedSupplierOrder = RowDataPacket & {
+  statut: SupplierOrderStatus
+  fournisseur_id: number
+  fournisseur_nom: string | null
+  cle_commande: string | null
+}
 
 export type ArticleACommanderRow = {
   id: number
@@ -34,6 +40,23 @@ export async function withSupplyTransaction<T>(pool: Pool, action: (connection: 
   } finally {
     connection.release()
   }
+}
+
+export async function lockSupplierOrder(connection: PoolConnection, commandeId: number): Promise<LockedSupplierOrder> {
+  const [orders] = await connection.query<LockedSupplierOrder[]>(
+    'SELECT statut, fournisseur_id, fournisseur_nom, cle_commande FROM commandes_fournisseurs WHERE id = ? FOR UPDATE', [commandeId],
+  )
+  const order = orders[0]
+  if (!order) throw new RepositoryError(404, 'NOT_FOUND', 'Commande fournisseur introuvable.')
+  return order
+}
+
+export async function requireKnownSupplierRemainder(connection: PoolConnection, commandeId: number, order: LockedSupplierOrder) {
+  if (order.statut !== 'partielle' || order.cle_commande !== null) return
+  const [known] = await connection.query<RowDataPacket[]>(
+    'SELECT id FROM receptions WHERE commande_fournisseur_id = ? LIMIT 1', [commandeId],
+  )
+  if (!known.length) throw new RepositoryError(409, 'RELIQUAT_HISTORIQUE_INCONNU', 'Rapprochez le reliquat historique avant de poursuivre.')
 }
 
 // Une attribution physique est prioritaire pour sa commande. Si le stock baisse,

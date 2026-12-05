@@ -23,12 +23,13 @@ const waitFor = async (condition) => {
 }
 const snapshot = (dialog) => dialog.locator('input, select, textarea').evaluateAll((nodes) => nodes.map((node) => [node.name || node.id, node.value, node.checked]))
 
-async function setup(path, overrides = {}) {
+async function setup(path, overrides = {}, preparePage) {
   const context = await browser.newContext({ locale: 'fr-FR', viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
   const article = { reference: 'REV-1', designation: 'Article initial', category: 'freins', sousCategorieId: null, prixUnitaireHT: 12.5, prixUnitaireTTC: 15, quantite: 10, minimum: 2, emplacement: null, description: null, tvaId: 1, ean13: null, delaiDisponibilite: 0, forcerSurCommande: false }
   const client = { id: 1, numeroClient: '000001', nom: 'Client', prenom: 'Revue', type: 'particulier', adresse: '1 rue du Dépôt', ville: 'Strasbourg', codePostal: '67000', secteurId: null }
   const state = {
-    article, receptions: [], writes: [], clientReads: 0, clientResponses: [], movementReads: 0,
+    article, clients: [client], receptions: [], writes: [], clientReads: 0, clientResponses: [], movementReads: 0,
+    dashboardReads: 0, anonymous: false,
     clientsGate: null, failClients: false, failMovements: false, failWrite: true,
     fournisseurs: [], failSuppliers: false, failDashboard: false,
     dashboard: { stockValue: 0, references: 1, lowStock: 0, pendingOrders: 0, lowStockItems: [], activity: [] },
@@ -37,13 +38,17 @@ async function setup(path, overrides = {}) {
   await context.route('**/api/**', async (route) => {
     const request = route.request(), url = new URL(request.url()), requestPath = url.pathname
     if (request.method() === 'GET') {
+      if (requestPath === '/api/auth/me' && state.anonymous) return route.fulfill({ status: 401, json: { error: 'UNAUTHENTICATED' } })
+      if (requestPath === '/api/dashboard') state.dashboardReads++
       if ((requestPath === '/api/fournisseurs' && state.failSuppliers) || (requestPath === '/api/dashboard' && state.failDashboard)) {
         return route.fulfill({ status: 503, json: { error: 'DATABASE_UNAVAILABLE', message: 'Base indisponible.' } })
       }
       if (requestPath === '/api/clients') {
         state.clientReads++
+        const rows = structuredClone(state.clients)
         if (state.clientsGate) await state.clientsGate
         if (state.failClients) return route.fulfill({ status: 503, json: { error: 'DATABASE_UNAVAILABLE' } })
+        return route.fulfill({ status: 200, json: rows })
       }
       if (requestPath === '/api/caisse/17/mouvements') {
         state.movementReads++
@@ -52,7 +57,6 @@ async function setup(path, overrides = {}) {
       const json = requestPath === '/api/auth/me' ? { user: { id: 7, prenom: 'Camille', nom: 'Test', role: 'admin', email: 'revue@example.test' }, csrfToken: 'revue-fixture' }
         : requestPath === '/api/dashboard' ? state.dashboard
         : requestPath === '/api/fournisseurs' ? state.fournisseurs
-        : requestPath === '/api/clients' ? [client]
         : requestPath === '/api/articles' ? [article]
         : requestPath === '/api/categories' ? [{ id: 1, code: 'freins', libelle: 'Freins', actif: true }]
         : requestPath === '/api/tva' ? [{ id: 1, taux: 20, libelle: '20 %', actif: true }]
@@ -66,6 +70,11 @@ async function setup(path, overrides = {}) {
     const body = request.method() === 'DELETE' ? null : request.postDataJSON()
     state.writes.push({ path: requestPath, method: request.method(), body })
     if (state.failWrite) return route.fulfill({ status: 503, json: { error: 'DATABASE_UNAVAILABLE', message: 'Base indisponible.' } })
+    if (request.method() === 'POST' && requestPath === '/api/clients') {
+      const result = { ...body, id: 2, numeroClient: '000002' }
+      state.clients.push(result)
+      return route.fulfill({ status: 201, json: result })
+    }
     if (requestPath === '/api/receptions') {
       const articles = body.articles.map((line) => ({ ...line, montant: line.quantite * line.prixUnitaire }))
       const result = { id: 25, ...body, articles, totalHT: articles.reduce((sum, line) => sum + line.montant, 0) }
@@ -80,6 +89,7 @@ async function setup(path, overrides = {}) {
   page.on('response', (response) => {
     if (new URL(response.url()).pathname === '/api/clients') state.clientResponses.push(response)
   })
+  await preparePage?.(page)
   await page.goto(base + path)
   return { context, page, state }
 }
@@ -164,6 +174,37 @@ try {
     }
 
     {
+      const { context, page, state } = await setup('/', { anonymous: true }, (page) => page.clock.install())
+      await page.getByRole('heading', { name: 'Connexion au depot' }).waitFor()
+      await page.clock.fastForward(61_000)
+      check(state.dashboardReads === 0, 'Tableau de bord : aucune lecture sur la connexion')
+      await context.close()
+    }
+
+    {
+      const { context, page, state } = await setup('/', {}, async (page) => {
+        await page.clock.install()
+        await page.addInitScript(() => {
+          let visibility = 'visible'
+          Object.defineProperty(document, 'visibilityState', { get: () => visibility })
+          window.setDashboardVisibility = (value) => {
+            visibility = value
+            document.dispatchEvent(new Event('visibilitychange'))
+          }
+        })
+      })
+      await page.getByRole('button', { name: 'Actualiser', exact: true }).waitFor()
+      const reads = state.dashboardReads
+      await page.evaluate(() => window.setDashboardVisibility('hidden'))
+      await page.clock.fastForward(121_000)
+      check(state.dashboardReads === reads, 'Tableau de bord : aucun sondage dans un onglet masqué')
+      await page.evaluate(() => window.setDashboardVisibility('visible'))
+      await waitFor(() => state.dashboardReads > reads)
+      check(state.dashboardReads === reads + 1, 'Tableau de bord : une actualisation au retour de l’onglet visible')
+      await context.close()
+    }
+
+    {
       const { context, page, state } = await setup('/catalogue')
       await page.getByRole('button', { name: 'Modifier REV-1', exact: true }).click()
       const dialog = page.locator('dialog.article-modal')
@@ -240,6 +281,42 @@ try {
       await page.locator('dialog [name="clientId"] option[value="1"]').waitFor({ state: 'attached' })
       check(state.clientReads === 2, 'R10 échec de référentiel : aucune liste vide mise en cache, nouvelle tentative au remontage')
       await context.close()
+    }
+
+    {
+      const { context, page, state } = await setup('/commandes-clients', { failWrite: false })
+      let releaseClients
+      try {
+        await page.getByRole('button', { name: 'Nouvelle commande', exact: true }).click()
+        await page.locator('dialog [name="clientId"] option[value="1"]').waitFor({ state: 'attached' })
+        await page.keyboard.press('Escape')
+        const reads = state.clientReads
+        state.clientsGate = new Promise((resolve) => { releaseClients = resolve })
+        await page.getByRole('link', { name: 'Clients', exact: true }).click()
+        await waitFor(() => state.clientReads > reads)
+        await page.getByRole('button', { name: 'Nouveau client', exact: true }).click()
+        const fields = {
+          nom: 'Durand', prenom: 'Roxane', telephone: '0388000002', email: 'roxane@example.test',
+          adresse: '2 rue des Artisans', ville: 'Colmar', codePostal: '68000',
+        }
+        for (const [name, value] of Object.entries(fields)) await page.locator(`dialog [name="${name}"]`).fill(value)
+        state.clientsGate = null
+        await page.getByRole('button', { name: 'Ajouter le client', exact: true }).click()
+        await page.locator('dialog.client-modal').waitFor({ state: 'hidden' })
+        const client = page.getByRole('cell', { name: '000002', exact: true })
+        await client.waitFor()
+        releaseClients()
+        await waitFor(() => state.clientReads > reads + 1)
+        await page.getByRole('cell', { name: '000001', exact: true }).waitFor()
+        check(await client.isVisible(), 'Clients : une lecture tardive laisse visible la création confirmée')
+        await page.getByRole('link', { name: 'Commandes clients', exact: true }).click()
+        await page.getByRole('button', { name: 'Nouvelle commande', exact: true }).click()
+        await page.locator('dialog [name="clientId"] option[value="2"]').waitFor({ state: 'attached' })
+        check(state.clients.length === 2, 'Commandes : le client créé apparaît sans rechargement de la page')
+      } finally {
+        releaseClients?.()
+        await context.close()
+      }
     }
 
     {

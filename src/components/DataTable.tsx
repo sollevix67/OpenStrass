@@ -29,6 +29,7 @@ type DataTableProps<T> = {
   /** Ligne mise en avant (edition en cours). */
   isRowActive?: (row: T) => boolean
   caption?: string
+  pagination?: { page: number; hasNext: boolean; setPage: (page: number) => void }
 }
 
 const compare = (a: string | number, b: string | number): number => {
@@ -53,6 +54,7 @@ export function DataTable<T>({
   loadingMessage = 'Chargement...',
   isRowActive,
   caption,
+  pagination,
 }: DataTableProps<T>) {
   const captionId = useId()
   const [sort, setSort] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(defaultSort ?? null)
@@ -137,6 +139,15 @@ export function DataTable<T>({
           )}
         </tbody>
       </table>
+      {pagination && (pagination.page > 1 || pagination.hasNext) && (
+        <nav className="table-pagination" aria-label="Pagination des documents">
+          <button type="button" className="secondary-button" disabled={loading || pagination.page === 1}
+            onClick={() => pagination.setPage(pagination.page - 1)}>Précédente</button>
+          <span role="status">Page {pagination.page}{sort && ' · Tri de la page'}</span>
+          <button type="button" className="secondary-button" disabled={loading || !pagination.hasNext}
+            onClick={() => pagination.setPage(pagination.page + 1)}>Suivante</button>
+        </nav>
+      )}
     </div>
   )
 }

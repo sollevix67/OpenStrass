@@ -31,7 +31,8 @@ const currency = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maxi
 export default function CatalogueView() {
   const categories = useRemoteValue<Referentiel[]>('/categories')
   const sousCategories = useRemoteValue<SousCategorie[]>('/sous-categories')
-  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editing, setEditing] = useState<Pick<Article, 'reference' | 'quantite'> | null>(null)
+  const editingId = editing?.reference ?? null
   const [dialogOpen, setDialogOpen] = useState(false)
   const [submitFailed, setSubmitFailed] = useState(false)
   const articleDialogRef = useRef<HTMLDialogElement>(null)
@@ -107,7 +108,7 @@ export default function CatalogueView() {
   const handleCreate = () => {
     if (busy || pending.current) return
     reset(EMPTY_ARTICLE)
-    setEditingId(null)
+    setEditing(null)
     setSubmitFailed(false)
     setDialogOpen(true)
   }
@@ -115,7 +116,7 @@ export default function CatalogueView() {
   const closeArticleDialog = useCallback(() => {
     if (busy || pending.current) return
     setDialogOpen(false)
-    setEditingId(null)
+    setEditing(null)
     setSubmitFailed(false)
     reset(EMPTY_ARTICLE)
   }, [busy, reset])
@@ -140,7 +141,7 @@ export default function CatalogueView() {
     try {
       // Le schéma transforme la référence en majuscules ; on aligne l'état local.
       const payload = { ...values, reference: editingId ?? values.reference, description: values.description ?? null, emplacement: values.emplacement ?? null } as any
-      const saved = isEditing ? await update(payload) : await create(payload)
+      const saved = editing ? await update({ ...payload, quantiteAvant: editing.quantite }) : await create(payload)
 
       if (!saved) {
         setSubmitFailed(true)
@@ -154,7 +155,7 @@ export default function CatalogueView() {
           : `Article ${payload.reference} cree.`,
       )
       reset(EMPTY_ARTICLE)
-      setEditingId(null)
+      setEditing(null)
       setDialogOpen(false)
     } finally {
       pending.current = false
@@ -164,7 +165,7 @@ export default function CatalogueView() {
   /** Ouvre le formulaire avec les valeurs de l'article sélectionné. */
   const handleEdit = (article: Article) => {
     if (busy || pending.current) return
-    setEditingId(article.reference)
+    setEditing({ reference: article.reference, quantite: article.quantite })
     reset({
       ...EMPTY_ARTICLE,
       ...article,
@@ -192,7 +193,7 @@ export default function CatalogueView() {
         const ok = await remove(article.reference)
         if (ok) {
           toast.success(`Article ${article.reference} supprime.`)
-          if (editingId === article.reference) { reset(EMPTY_ARTICLE); setEditingId(null) }
+          if (editingId === article.reference) { reset(EMPTY_ARTICLE); setEditing(null) }
         } else {
           toast.error(`La suppression de ${article.reference} a echoue.`)
         }

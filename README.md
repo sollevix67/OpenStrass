@@ -38,12 +38,21 @@ Le compte de démonstration `marie.laurent@autostrass.fr` utilise le mot de pass
 
 Sauvegarder la base, exécuter `npm run db:migrate` et redémarrer l’API.
 Le migrateur crée les objets manquants du socle catalogue, puis Drizzle applique les migrations en attente.
+La migration 0014 ajoute le rejeu des ventes et leurs coordonnées client figées.
+Elle protège également les livraisons lorsque leur commande est supprimée.
 Les trois commandes `db:migrate`, `db:admin` et `db:seed` suivent la connexion de l’API. Les paramètres MariaDB enregistrés
 dans le fichier de configuration de l’instance ont priorité sur `DB_*`. Pour une installation indépendante,
 `AUTOSTRASS_SETTINGS_FILE` permet de désigner son propre fichier.
 
 Le schéma Drizzle est défini dans `server/db/schema.ts`. Lors d’une modification du modèle,
 `npm run db:generate` génère les migrations à versionner dans `database/drizzle/`.
+
+### Archivage fiscal
+
+`npm run nf525:archive -- 2026` exporte l’année civile de Paris depuis la connexion
+utilisée par l’API au démarrage. Chaque exécution publie le JSONL et sa somme
+SHA-256 dans un nouveau sous-dossier de `archives/2026/`. Pour vérifier un export,
+passer le chemin affiché par l’archivage à `npm run nf525:controle -- <fichier.jsonl>`.
 
 ## Démarrage
 

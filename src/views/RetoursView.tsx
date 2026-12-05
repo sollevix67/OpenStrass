@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 /**
  * Vue retours : articles repris et remboursement.
  *
@@ -49,9 +49,9 @@ export default function RetoursView() {
   const { dialogProps, confirm } = useConfirm()
   const clients = useClientOptions()
   const ventes = useVenteOptions()
-  const { rows, loading, saving, error, offline, reload, create, remove } = useResource<ApiRetour>({
-    allowOfflineWrites: false,
+  const { rows, loading, saving, error, offline, reload, create, remove, pagination } = useResource<ApiRetour>({
     path: '/retours',
+    paginated: true,
     sort: byDateDesc,
   })
 
@@ -61,6 +61,7 @@ export default function RetoursView() {
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<RetourFormValues>({
     resolver: zodResolver(retourSchema),
@@ -70,6 +71,11 @@ export default function RetoursView() {
 
   const { fields, append, remove: removeLine } = useFieldArray({ control, name: 'articles' })
   const reg = register as unknown as FieldRegister
+  const clientId = watch('clientId')
+  const optionsVentes = useMemo(() => ventes.filter((vente) => vente.clientId === clientId).map((vente) => ({
+    value: String(vente.id),
+    label: `Vente #${vente.id} du ${new Date(vente.dateVente).toLocaleDateString('fr-FR')}`,
+  })), [ventes, clientId])
 
   const [dialogOpen, setDialogOpen] = useState(false)
   const pending = useRef(false)
@@ -216,7 +222,7 @@ export default function RetoursView() {
                 value: String(client.id),
                 label: `${client.numeroClient} - ${client.nom} ${client.prenom}`,
               }))}
-              register={reg}
+              register={(name, options) => reg(name, { ...options, onChange: () => setValue('venteId', null) })}
               error={errors.clientId?.message}
               required
             />
@@ -224,13 +230,11 @@ export default function RetoursView() {
               label="Vente d'origine"
               name="venteId"
               valueAsNumber
-              options={ventes.map((vente) => ({
-                value: String(vente.id),
-                label: `Vente #${vente.id} du ${new Date(vente.dateVente).toLocaleDateString('fr-FR')}`,
-              }))}
+              options={optionsVentes}
               register={reg}
               error={errors.venteId?.message}
               placeholder="Aucune vente precisee"
+              hint="Les ventes du client sélectionné sont proposées."
             />
             <FormInput
               label="Date du retour"
@@ -283,7 +287,7 @@ export default function RetoursView() {
                     required
                   />
                   <FormInput
-                    label="Prix unitaire"
+                    label="Prix unitaire HT"
                     name={`articles.${index}.prixUnitaire`}
                     type="number"
                     step="0.01"
@@ -318,7 +322,7 @@ export default function RetoursView() {
           </button>
 
           <div className="reception-total">
-            <strong>Montant rembourse : {formatEuros(totalRembourse)}</strong>
+            <strong>Montant remboursé HT {formatEuros(totalRembourse)}</strong>
           </div>
 
           <div className="form-actions">
@@ -335,6 +339,7 @@ export default function RetoursView() {
       <DataTable
         columns={columns}
         rows={rows}
+        pagination={pagination}
         rowKey={(row) => String(row.id)}
         emptyMessage="Aucun retour enregistre."
         loading={loading}

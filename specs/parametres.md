@@ -94,7 +94,11 @@ catégorie sélectionnée. TVA, EAN13, délai et forcing sont sauvegardés ; le
 prix TTC est recalculé côté serveur. La référence reste stable en édition.
 
 Les quotas restent en mémoire dans chaque processus et repartent à zéro
-après redémarrage. Le compteur de connexion utilise l'email normalisé et haché
+après redémarrage. Le quota API par défaut est de 600 requêtes par IP en
+15 minutes. Les valeurs déjà enregistrées restent actives et peuvent être
+ajustées dans **Limites API** pour les postes qui partagent une IP.
+Le tableau de bord s’actualise automatiquement dans les onglets visibles
+avec une session ouverte. Le compteur de connexion utilise l'email normalisé et haché
 (IP si absent), compte les réponses d'échec et se réinitialise après succès.
 `/me` et `/logout` restent soumis au quota global, sans consommer les tentatives
 de mot de passe. En multi-instance, prévoir un stockage partagé des compteurs.

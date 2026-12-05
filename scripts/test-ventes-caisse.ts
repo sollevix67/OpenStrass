@@ -1,5 +1,6 @@
 /** Recette transactionnelle exclusivement dans la base/API jetable du harnais. */
 import { deepEqual, equal, ok } from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import type { RowDataPacket } from 'mysql2/promise'
 import mysql from 'mysql2/promise'
 import { drizzle } from 'drizzle-orm/mysql2'
@@ -51,8 +52,17 @@ try {
   equal((await call('/ventes', { ...sale, articles: [{ ...articles[0], prixUnitaire: 0.015 }] })).status, 422)
   passed('sous-paiement HT, rendu arbitraire et prix hors centimes refusés')
 
-  const created = await call<ApiVente>('/ventes', sale)
+  const keyedSale = { ...sale, cleOperation: randomUUID(), sessionId: session.id, articles: [{ ...articles[0], tauxTva: 20 }] }
+  const wrongSession = await call('/ventes', { ...keyedSale, sessionId: session.id + 1 })
+  equal(wrongSession.status, 409)
+  equal(wrongSession.body.error, 'CAISSE_MODIFIEE')
+  const [created, replay] = await Promise.all([call<ApiVente>('/ventes', keyedSale), call<ApiVente>('/ventes', keyedSale)])
   equal(created.status, 201, JSON.stringify(created.body))
+  equal(replay.status, 201, JSON.stringify(replay.body))
+  deepEqual(replay.body, created.body)
+  const replayConflict = await call('/ventes', { ...keyedSale, montantPaye: 51 })
+  equal(replayConflict.status, 409)
+  equal(replayConflict.body.error, 'VENTE_REPLAY_CONFLICT')
   deepEqual([created.body.totalHT, created.body.totalTVA, created.body.totalTTC, created.body.monnaie, created.body.fingerprintVersion], [31, 6.2, 37.2, 12.8, 2])
   equal(created.body.articles[0].tauxTva, 20)
   const reread = await call<ApiVente>(`/ventes/${created.body.id}`)
@@ -66,7 +76,7 @@ try {
   deepEqual(movements.map((movement) => [movement.type, movement.montant]).sort(), [['encaissement', 50], ['rendu', -12.8]].sort())
   equal(Math.round(journal.body.reduce((sum, movement) => sum + movement.montant, 0) * 100) / 100, 137.2)
   equal((await call('/caisse/actuelle')).body.totalEspeces, 37.2)
-  passed('journal et solde théorique concordent au centime')
+  passed('Une seule vente et un seul encaissement lors du rejeu concurrent, et divergence de requête refusée')
 
   const [beforeFailure] = await connection.query<RowDataPacket[]>('SELECT COUNT(*) AS n FROM ventes')
   await connection.query("CREATE TRIGGER test_cash_failure BEFORE INSERT ON cash_movements FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Test rollback'")
@@ -105,6 +115,10 @@ try {
   equal(close.body.totalTheorique, 181.91)
   equal(close.body.ecart, 0)
   passed('clôture TTC et comptage concordent, écart nul')
+  const closedReplay = await call<ApiVente>('/ventes', keyedSale)
+  equal(closedReplay.status, 201)
+  deepEqual(closedReplay.body, created.body)
+  passed('Le rejeu retrouve la vente après clôture de la caisse et modification du taux de TVA')
   // Deux comptes distincts dans la même plage vide : aucun gap lock inter-comptes.
   await connection.query("INSERT INTO users(nom,prenom,email,role,actif,password_hash) SELECT nom,prenom,'cash-test-a@example.fr',role,actif,password_hash FROM users WHERE id=?", [user.id])
   await connection.query("INSERT INTO users(nom,prenom,email,role,actif,password_hash) SELECT nom,prenom,'cash-test-b@example.fr',role,actif,password_hash FROM users WHERE id=?", [user.id])

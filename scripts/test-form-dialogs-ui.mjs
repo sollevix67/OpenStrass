@@ -45,7 +45,7 @@ try {
   browser = await chromium.launch({ headless: true })
   async function setup(scenario, role = 'admin') {
     const context = await browser.newContext({ locale: 'fr-FR', viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
-    const state = { writes: [], failNext: false, hold: null, inventoryConflict: false }
+    const state = { writes: [], failNext: false, hold: null, inventoryConflict: false, documentPages: [] }
     const article = { id: 1, reference: 'DLG-1', designation: 'Article test', category: 'freins', prixUnitaireHT: 12.5, prixUnitaireTTC: 15, quantite: 10, minimum: 2, emplacement: null, description: null, tvaId: 1, ean13: null, delaiDisponibilite: 0, forcerSurCommande: false }
     const client = { id: 1, numeroClient: '000001', nom: 'Test', prenom: 'Camille', type: 'particulier', adresse: '1 rue du Dépôt', ville: 'Strasbourg', codePostal: '67000', secteurId: null }
     const line = { reference: 'DLG-1', designation: 'Article test', quantite: 2, prixUnitaire: 12.5, montant: 25 }
@@ -55,8 +55,14 @@ try {
     const settings = { api: { maxRequests: 100, windowSeconds: 900 }, login: { maxAttempts: 10, windowSeconds: 900, blockSeconds: 900 }, caisse: { maxFondsCaisse: 10000 }, database: { host: 'localhost', port: 3306, database: 'fixture', user: 'fixture', passwordConfigured: true, restartRequired: false }, https: { enabled: false, port: 3443, httpMode: 'serve', publicOrigin: '', active: false, restartRequired: false }, turnstile: { enabled: false, siteKey: '', hostnames: [], secretConfigured: true }, updatedAt: '2026-11-10T08:00:00Z' }
     const stock = { reference: 'DLG-1', designation: 'Article test', quantiteTotale: 10, incoherent: false, version: 'a'.repeat(64), lignes: [{ emplacementId: null, chemin: 'Stock non affecté', quantiteAvant: 10 }] }
     await context.route('**/api/**', async (route) => {
-      const request = route.request(), path = new URL(request.url()).pathname
+      const request = route.request(), url = new URL(request.url()), path = url.pathname
       if (request.method() === 'GET') {
+        if (path === '/api/commandes' && url.searchParams.has('page')) {
+          const page = Number(url.searchParams.get('page'))
+          state.documentPages.push(page)
+          const rows = page === 1 ? collections[path] : [{ ...commande, id: 2, numero: 'CMD-ANCIENNE' }]
+          return route.fulfill({ status: 200, json: { rows, hasNext: page === 1 } })
+        }
         const json = path === '/api/auth/me' ? { user: { id: 7, prenom: 'Camille', nom: 'Test', role, email: 'modal@example.test' }, csrfToken: 'modal-fixture' }
           : path === '/api/dashboard' ? { stockValue: 0, references: 1, lowStock: 0, pendingOrders: 0, lowStockItems: [], activity: [] }
           : path === '/api/parametres' ? settings
@@ -108,6 +114,15 @@ try {
     const trigger = page.getByRole('button', { name: scenario.trigger, exact: true })
     const dialog = page.locator('dialog.form-dialog:not(.confirm-modal)')
     await trigger.waitFor({ state: 'visible' })
+    if (scenario.key === 'commandes') {
+      const pagination = page.getByRole('navigation', { name: 'Pagination des documents' })
+      await pagination.getByRole('button', { name: 'Suivante' }).click()
+      await page.getByRole('cell', { name: 'CMD-ANCIENNE', exact: true }).waitFor()
+      check(await pagination.getByRole('button', { name: 'Suivante' }).isDisabled(), 'Commandes : dernière page et document ancien consultable')
+      await pagination.getByRole('button', { name: 'Précédente' }).click()
+      await page.getByRole('cell', { name: '#1', exact: true }).waitFor()
+      check(state.documentPages.join(',') === '1,2,1', 'Commandes : chaque page demandée au serveur')
+    }
     check(await dialog.count() === 0, `${scenario.key} : formulaire absent avant ouverture`)
     await trigger.click()
     await dialog.waitFor({ state: 'visible' })
@@ -167,7 +182,8 @@ try {
       check(await dialog.isVisible() && JSON.stringify(before) === JSON.stringify(await snapshot()), 'Inventaire : Échap ferme seulement la confirmation et conserve les quantités')
     }
     const submit = async () => {
-      await dialog.getByRole('button', { name: scenario.submit, exact: true }).click()
+      const name = scenario.key === 'ventes' && state.writes.length > 0 ? 'Vérifier la vente' : scenario.submit
+      await dialog.getByRole('button', { name, exact: true }).click()
       if (scenario.confirmation) {
         const confirmation = page.locator('dialog.confirm-modal')
         await confirmation.waitFor({ state: 'visible' })
@@ -199,9 +215,20 @@ try {
     await dialog.waitFor({ state: 'hidden' })
     check(state.writes.length === 2, `${scenario.key} : nouvelle tentative explicite et fermeture après succès API`)
     check(await page.evaluate(() => document.body.style.overflow !== 'hidden'), `${scenario.key} : défilement rétabli après sauvegarde`)
-    if (scenario.key === 'ventes') check(state.writes[1].body.caissier === 'Camille Test' && state.writes[1].body.articles[0].reference === 'DLG-1', 'Ventes : auteur connecté et panier transmis')
+    if (scenario.key === 'ventes') check(state.writes[1].body.caissier === 'Camille Test'
+      && state.writes[1].body.articles[0].reference === 'DLG-1' && state.writes[1].body.cleOperation === state.writes[0].body.cleOperation,
+    'Ventes : auteur, panier et clé conservés lors d’une nouvelle tentative')
     if (scenario.key === 'ouverture') check(state.writes[1].body.fondsCaisse === 150, 'Caisse : fond calculé depuis le comptage modal')
     if (scenario.key === 'commandes' || scenario.key === 'retours') check(state.writes[1].body.articles[0].quantite === 2, `${scenario.key} : lignes du document conservées`)
+    if (scenario.key === 'stock') {
+      check(state.writes[1].body.quantiteAvant === 10 && state.writes[1].body.quantite === 12, 'Stock : quantité de départ et quantité saisie transmises')
+      state.failNext = true
+      const remove = page.getByRole('button', { name: 'Supprimer DLG-1', exact: true })
+      await remove.click()
+      await page.locator('dialog.confirm-modal').getByRole('button', { name: 'Confirmer', exact: true }).click()
+      await page.getByText('Echec de la suppression de DLG-1', { exact: true }).waitFor()
+      check(await remove.isVisible() && state.writes.at(-1).method === 'DELETE', 'Stock : une suppression refusée laisse la référence affichée')
+    }
     if (scenario.edit) {
       const label = scenario.values[`${scenario.key}-libelle`]
       await page.getByRole('button', { name: `Modifier ${label}`, exact: true }).click()
@@ -233,6 +260,17 @@ try {
     }
     await context.close()
     console.log(`OK ${scenario.key}`)
+  }
+
+  {
+    const { context, page, state } = await setup({ key: 'catalogue', page: '/catalogue' })
+    await page.getByRole('button', { name: 'Modifier DLG-1', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Modifier DLG-1', exact: true })
+    await fill(dialog, { designation: 'Désignation actualisée' })
+    await dialog.getByRole('button', { name: "Enregistrer l'article", exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    check(state.writes[0].body.quantiteAvant === 10 && state.writes[0].body.quantite === 10, 'Catalogue : un renommage transmet la quantité de départ')
+    await context.close()
   }
 
   for (const [key, role] of [['vehicules', 'caissier'], ['utilisateurs', 'magasinier'], ['commandes', 'magasinier'], ['livraisons', 'magasinier'], ['retours', 'magasinier'], ['ventes', 'magasinier'], ['ouverture', 'magasinier'], ['stock', 'caissier'], ['plafond-caisse', 'caissier'], ['https', 'magasinier'], ['turnstile', 'magasinier'], ['categories', 'magasinier'], ['inventaire', 'caissier']]) {

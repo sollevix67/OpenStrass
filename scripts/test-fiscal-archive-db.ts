@@ -1,7 +1,7 @@
 /** Lancé par createTestEnvironment.runScript : ne cible que sa base dédiée. */
-import { equal, ok } from 'node:assert/strict'
+import { deepEqual, equal, ok } from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { verifyFiscalArchive } from './archive-fiscal.js'
@@ -12,8 +12,17 @@ if (process.env.NODE_ENV !== 'test' || !/^autostrass_transfer_test_[a-f0-9]{16}$
   throw new Error('Cette recette doit être lancée depuis le harnais de base jetable.')
 }
 const output = await mkdtemp(resolve(tmpdir(), 'autostrass-fiscal-archive-test-'))
+const settingsFile = resolve(output, 'settings.json')
 async function command(args: string[]) {
-  const child = spawn(process.execPath, ['--import', 'tsx', 'scripts/archive-fiscal.ts', ...args], { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+  const child = spawn(process.execPath, ['--import', 'tsx', 'scripts/archive-fiscal.ts', ...args], {
+    windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+    env: {
+      ...process.env,
+      AUTOSTRASS_SETTINGS_FILE: settingsFile,
+      DB_NAME: 'openstrass_archive_base_inutilisee',
+      TZ: 'Europe/Paris',
+    },
+  })
   let text = ''
   child.stdout.on('data', (chunk) => { text += chunk.toString() })
   child.stderr.on('data', (chunk) => { text += chunk.toString() })
@@ -24,6 +33,12 @@ async function command(args: string[]) {
   equal(status, 0, text)
 }
 try {
+  await writeFile(settingsFile, JSON.stringify({
+    database: {
+      host: process.env.DB_HOST, port: Number(process.env.DB_PORT), database: process.env.DB_NAME,
+      user: process.env.DB_USER, password: process.env.DB_PASSWORD,
+    },
+  }), { mode: 0o600 })
   const baseUrl = process.env.API_URL!
   const login = await fetch(`${baseUrl}/api/auth/login`, {
     method: 'POST', headers: { 'content-type': 'application/json' },
@@ -38,20 +53,44 @@ try {
     const opening = await fetch(`${baseUrl}/api/caisse/ouvrir`, { method: 'POST', headers, body: JSON.stringify({ fondsCaisse: 0 }) })
     equal(opening.status, 201)
   }
-  for (const dateVente of ['2025-12-31T10:00:00Z', '2026-01-01T10:00:00Z']) {
+  const sales = []
+  for (const dateVente of ['2025-12-31T22:30:00Z', '2025-12-31T23:30:00Z', '2026-01-01T00:30:00Z']) {
     const sale = await fetch(`${baseUrl}/api/ventes`, {
       method: 'POST', headers,
       body: JSON.stringify({ dateVente, modePaiement: 'espèces', montantPaye: 10, articles: [{ reference: 'PLA-2841', designation: 'Archive', quantite: 1, prixUnitaire: 1 }] }),
     })
-    equal(sale.status, 201, await sale.text())
+    const body = await sale.json()
+    equal(sale.status, 201, JSON.stringify(body))
+    sales.push(body.id as number)
   }
   await command(['2026', output])
-  const file = resolve(output, 'ventes-2026.jsonl')
-  const archive = verifyFiscalArchive(await readFile(file, 'utf8'))
+  const exportDirs = async () => (await readdir(output, { withFileTypes: true }))
+    .filter((entry) => entry.isDirectory()).map((entry) => entry.name)
+  const directories = await exportDirs()
+  equal(directories.length, 1)
+  const firstDir = resolve(output, directories[0])
+  deepEqual((await readdir(firstDir)).sort(), ['ventes-2026.jsonl', 'ventes-2026.sha256'])
+  const file = resolve(firstDir, 'ventes-2026.jsonl')
+  const checksum = resolve(firstDir, 'ventes-2026.sha256')
+  const content = await readFile(file, 'utf8')
+  const empreinte = await readFile(checksum, 'utf8')
+  const archive = verifyFiscalArchive(content)
   ok(archive.ventes > 0)
   equal(archive.controle.intacte, true)
+  const ids = content.trim().split('\n').slice(1).map((line) => JSON.parse(line).id)
+  equal(ids.includes(sales[0]), false)
+  ok(ids.includes(sales[1]) && ids.includes(sales[2]))
   await command(['--verifier', file])
-  console.log('Archive SQL annuelle v2 et relecture CLI/SHA-256 réussies avec chaînon interannées.')
+  await command(['2026', output])
+  const repeated = await exportDirs()
+  equal(repeated.length, 2)
+  ok(repeated.every((name) => name.startsWith('ventes-2026-')))
+  const newDir = resolve(output, repeated.find((name) => name !== directories[0])!)
+  equal(await readFile(file, 'utf8'), content)
+  equal(await readFile(checksum, 'utf8'), empreinte)
+  equal(await readFile(resolve(newDir, 'ventes-2026.jsonl'), 'utf8'), content)
+  await command(['--verifier', resolve(newDir, 'ventes-2026.jsonl')])
+  console.log('Archive SQL sur la base des paramètres, année civile de Paris et deux publications distinctes validées par la CLI.')
   const connection = await mysql.createConnection({ host: process.env.DB_HOST, port: Number(process.env.DB_PORT), user: process.env.DB_USER, password: process.env.DB_PASSWORD, database: process.env.DB_NAME })
   try {
     const [last] = await connection.query<mysql.RowDataPacket[]>('SELECT id, fingerprint FROM ventes ORDER BY id DESC LIMIT 1')

@@ -50,9 +50,9 @@ export default function CommandesClientsView() {
   const toast = useToast()
   const { dialogProps, confirm } = useConfirm()
   const clients = useClientOptions()
-  const { rows, loading, saving, error, offline, reload, create, update, remove } = useResource<ApiCommande>({
-    allowOfflineWrites: false,
+  const { rows, loading, saving, error, offline, reload, create, update, remove, pagination } = useResource<ApiCommande>({
     path: '/commandes',
+    paginated: true,
     sort: byDateDesc,
   })
 
@@ -377,6 +377,7 @@ export default function CommandesClientsView() {
       <DataTable
         columns={columns}
         rows={rows}
+        pagination={pagination}
         rowKey={(row) => String(row.id)}
         emptyMessage="Aucune commande enregistree."
         loading={loading}

@@ -193,6 +193,14 @@ check(
 
 const me = await call('/api/auth/me', { token: adminToken! })
 check('GET /api/auth/me renvoie le role', me.body?.user?.role === 'admin', me.body?.user)
+const restoredSession = await fetch(`${BASE}/api/auth/me`, { headers: { cookie: cookie ?? '' } })
+check('la restauration dans un second onglet conserve le jeton CSRF', restoredSession.status === 200
+  && Boolean(csrf) && (await restoredSession.json()).csrfToken === csrf
+  && !restoredSession.headers.getSetCookie().some((value) => value.startsWith('autostrass_csrf=')))
+const restoredWithoutCsrf = await fetch(`${BASE}/api/auth/me`, { headers: { authorization: `Bearer ${adminToken}` } })
+const restoredCookie = restoredWithoutCsrf.headers.getSetCookie().find((value) => value.startsWith('autostrass_csrf=')) ?? ''
+check('la restauration recrée le cookie CSRF absent', restoredWithoutCsrf.status === 200
+  && Boolean(restoredCookie) && (await restoredWithoutCsrf.json()).csrfToken === csrfFromCookie(restoredCookie))
 // On retient l'id reel de l'admin : les identifiants sequentiels varient selon
 // que la base a ete re-seedee ou non, un id code en dur viserait un autre compte.
 const adminId = me.body?.user?.id as number
@@ -575,10 +583,16 @@ const fondTropEleve = await call('/api/caisse/ouvrir', {
 })
 check('un fond de caisse hors bornes est refuse (422)', fondTropEleve.status === 422, fondTropEleve.status)
 
+const clientsPourAvoir = await call('/api/clients', { token: caissierToken! })
+const clientPourAvoir = clientsPourAvoir.body?.[0]?.id as number
+const autreClient = clientsPourAvoir.body?.[1]?.id as number
+check('deux clients disponibles pour les retours', Number.isInteger(clientPourAvoir) && Number.isInteger(autreClient))
+
 const vente = await call('/api/ventes', {
   method: 'POST',
   token: caissierToken!,
   body: {
+    clientId: clientPourAvoir,
     dateVente: '2026-09-26T10:00:00.000Z',
     modePaiement: 'carte',
     montantPaye: 37.2,
@@ -745,27 +759,43 @@ check(
   { status: suppressionVente.status, body: suppressionVente.body },
 )
 
-// La correction passe donc par un avoir : c'est le chemin prevu par la norme.
-// Le client est relu a partir de l'API : `clientId` a ete supprime plus haut
-// dans le script, et un client inexistant serait refuse en 422 pour une
-// raison sans rapport avec l'avoir.
-const clientsPourAvoir = await call('/api/clients', { token: caissierToken! })
-const clientPourAvoir = clientsPourAvoir.body?.[0]?.id as number
-check('un client est disponible pour l avoir', Number.isInteger(clientPourAvoir), clientsPourAvoir.status)
+const ligneRetour = { reference: 'PLA-2841', designation: 'Plaquettes', quantite: 1, prixUnitaire: 15.5 }
+const retourVente = { venteId: vente.body.id, clientId: clientPourAvoir, dateRetour: '2026-09-26', motif: 'Erreur de saisie', articles: [ligneRetour] }
+const creerRetour = (body: Omit<typeof retourVente, 'venteId'> & { venteId: number | null }) =>
+  call('/api/retours', { method: 'POST', token: caissierToken!, body })
+const mauvaisClient = await creerRetour({ ...retourVente, clientId: autreClient })
+const mauvaiseReference = { ...ligneRetour, reference: 'FIL-0920' }
+const mauvaiseLigne = await creerRetour({ ...retourVente, articles: [mauvaiseReference] })
+const mauvaisPrix = await creerRetour({ ...retourVente, articles: [{ ...ligneRetour, prixUnitaire: 15 }] })
+check('un retour lié exige le client, la référence et le prix du ticket',
+  mauvaisClient.status === 422 && mauvaisClient.body?.error === 'RETOUR_CLIENT_MISMATCH'
+  && mauvaiseLigne.status === 422 && mauvaiseLigne.body?.error === 'RETOUR_REFERENCE_NOT_SOLD'
+  && mauvaisPrix.status === 422 && mauvaisPrix.body?.error === 'RETOUR_PRICE_MISMATCH')
 
-const avoir = await call('/api/retours', {
-  method: 'POST',
-  token: caissierToken!,
-  body: {
-    venteId: vente.body.id,
-    clientId: clientPourAvoir,
-    dateRetour: '2026-09-26',
-    motif: 'Erreur de saisie',
-    articles: [{ reference: 'PLA-2841', designation: 'Plaquettes', quantite: 2, prixUnitaire: 15.5 }],
-  },
-})
-check('la correction passe par un avoir (201)', avoir.status === 201, avoir.body)
-if (avoir.body?.id) await call(`/api/retours/${avoir.body.id}`, { method: 'DELETE', token: adminToken! })
+const avoir = await creerRetour(retourVente)
+check('un retour partiel lié conserve le montant HT du ticket', avoir.status === 201 && avoir.body?.montantRembourse === 15.5, avoir.body)
+const concurrents = await Promise.all([creerRetour(retourVente), creerRetour(retourVente)])
+check('deux retours concurrents ne consomment le dernier article qu’une fois',
+  concurrents.filter((result) => result.status === 201).length === 1
+  && concurrents.some((result) => result.status === 409 && result.body?.error === 'RETOUR_QUANTITY_EXCEEDED'), concurrents)
+
+const avoirPath = `/api/retours/${avoir.body?.id}`
+const modifierAvoir = (body: unknown, suffix = '') => call(avoirPath + suffix, { method: 'PUT', token: caissierToken!, body })
+check('rééditer un retour exclut ses propres quantités', (await modifierAvoir({ articles: [ligneRetour] }, '/lignes')).status === 200)
+check('éditer un retour refuse d’excéder la quantité vendue',
+  (await modifierAvoir({ articles: [ligneRetour, ligneRetour] }, '/lignes')).status === 409)
+check('éditer un retour refuse de changer le client du ticket', (await modifierAvoir({ clientId: autreClient })).status === 422)
+const avoirRelu = await call(avoirPath, { token: caissierToken! })
+check('l’édition refusée conserve le retour et son montant', avoirRelu.body?.clientId === clientPourAvoir && avoirRelu.body?.montantRembourse === 15.5)
+const retourLibre = await creerRetour({ ...retourVente, venteId: null, articles: [mauvaiseReference] })
+check('un retour hors vente reste possible', retourLibre.status === 201 && retourLibre.body?.venteId === null)
+if (retourLibre.status === 201) {
+  const rattachement = await call(`/api/retours/${retourLibre.body.id}`, { method: 'PUT', token: caissierToken!, body: { venteId: vente.body.id } })
+  check('le rattachement ultérieur contrôle les lignes existantes', rattachement.status === 422 && rattachement.body?.error === 'RETOUR_REFERENCE_NOT_SOLD')
+}
+for (const result of [avoir, ...concurrents, retourLibre]) {
+  if (result.status === 201) await call(`/api/retours/${result.body.id}`, { method: 'DELETE', token: adminToken! })
+}
 
 // Mode degrade : evenement systeme et file de rejeu.
 const degradation = await call('/api/nf525/mode-degrade/ouvrir', {
@@ -845,10 +875,38 @@ if (order.status === 201) {
       check(`le compteur des commandes en cours suit le statut « ${statut} »`,
         update.status === 200 && dashboard.body?.pendingOrders === initialDashboard.pendingOrders + delta)
     }
+    const livraison = await call('/api/livraisons', {
+      method: 'POST', token: adminToken!,
+      body: { commandeId: order.body.id, transporteur: 'Transport test', dateExpedition: '2026-11-28',
+        dateLivraisonPrevue: '2026-11-29', adresseLivraison: '1 rue des Tests' },
+    })
+    const suppression = await call(path, { method: 'DELETE', token: adminToken! })
+    check('une livraison empêche la suppression de sa commande', livraison.status === 201
+      && suppression.status === 409 && suppression.body?.error === 'IN_USE', suppression)
+    if (livraison.status === 201) {
+      const livraisonPath = `/api/livraisons/${livraison.body.id}`
+      check('la livraison et la commande restent consultables après le refus',
+        (await call(livraisonPath, { token: adminToken! })).status === 200 && (await call(path, { token: adminToken! })).status === 200)
+      await call(livraisonPath, { method: 'DELETE', token: adminToken! })
+    }
   } finally {
-    await call(path, { method: 'DELETE', token: adminToken! })
+    check('une commande directe sans livraison peut être supprimée', (await call(path, { method: 'DELETE', token: adminToken! })).status === 204)
   }
 }
+
+for (const path of ['/api/ventes', '/api/receptions', '/api/commandes', '/api/retours']) {
+  const legacy = await call(path, { token: adminToken! })
+  const page = await call(`${path}?page=1`, { token: adminToken! })
+  check(`${path} garde la liste historique et renvoie des lignes complètes en mode paginé`,
+    Array.isArray(legacy.body) && Array.isArray(page.body?.rows) && typeof page.body.hasNext === 'boolean'
+    && page.body.rows.every((row: { id: number; articles: unknown[] }) =>
+      JSON.stringify(row.articles) === JSON.stringify(legacy.body.find((full: { id: number }) => full.id === row.id)?.articles)))
+}
+const selections = await call('/api/ventes?selection=true', { token: adminToken! })
+check('le sélecteur de vente reçoit son historique sans les lignes', Array.isArray(selections.body)
+  && selections.body.some((row: { id: number; clientId: number; articles?: unknown[] }) =>
+    row.id === vente.body.id && row.clientId === clientPourAvoir && row.articles === undefined))
+check('un numéro de page invalide est refusé', (await call('/api/retours?page=1x', { token: adminToken! })).status === 400)
 
 // --- Bilan -----------------------------------------------------------------
 console.log(`\n${passed} reussis, ${failed} echecs`)

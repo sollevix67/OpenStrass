@@ -30,7 +30,7 @@ import { ResourceBanners } from '../components/ResourceBanners'
 import { ErrorSummary } from '../components/forms/ErrorSummary'
 import { FormInput, FormSelect, type FieldRegister } from '../components/forms/FormFields'
 import { useResource } from '../hooks/useResource'
-import { useClientOptions } from '../hooks/useReferentials'
+import { invalidateReferentials, useClientOptions } from '../hooks/useReferentials'
 import { useCashSession } from '../hooks/useCashSession'
 import { useRemoteValue } from '../hooks/useRemoteValue'
 import { venteTotals, type TaxedLine } from '../utils/venteTotals'
@@ -38,7 +38,9 @@ import { useAuth, canWrite } from '../components/useAuth'
 import { venteSchema, type DocumentLineFormValues } from '../schemas'
 import { PAYMENT_MODE_OPTIONS, formatEuros } from '../options'
 import type { ApiVente } from '../services/contracts'
-import { api } from '../services/api'
+import { api, ApiError, toErrorMessage } from '../services/api'
+import { cleOperation, confirmationIncertaine } from '../services/rejeuOperation'
+import { lireVenteEnCours, memoriserVenteEnCours, type VenteEnCours } from '../services/ventes'
 import type { Article } from '../types'
 
 /** Ligne du panier local. `lineId` est la cle React stable de la ligne. */
@@ -61,14 +63,19 @@ export default function VentesComptoirView() {
   const articles = Array.isArray(catalogue.data) ? catalogue.data : []
   const taxes = useRemoteValue<Array<{ id: number; taux: number }>>('/tva')
   const clients = useClientOptions()
-  const { session: cashSession } = useCashSession()
-  const { rows, loading, saving, error, offline, reload, create } = useResource<ApiVente>({
-    allowOfflineWrites: false,
+  const { session: cashSession, reload: reloadCashSession } = useCashSession()
+  const { rows, loading, error, offline, reload, pagination } = useResource<ApiVente>({
     path: '/ventes',
+    paginated: true,
     sort: byDateDesc,
   })
 
-  const [cart, setCart] = useState<CartLine[]>([])
+  const [venteEnCours, setVenteEnCours] = useState(() => user ? lireVenteEnCours(user.id) : null)
+  const [cart, setCart] = useState<CartLine[]>(() => venteEnCours?.articles.map((line, index) => ({
+    ...line, lineId: `${venteEnCours.cleOperation}-${index}`,
+  })) ?? [])
+  const [saving, setSaving] = useState(false)
+  const [saleError, setSaleError] = useState<string | null>(null)
   const [selection, setSelection] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [invoicePreview, setInvoicePreview] = useState<PdfPreviewRequest | null>(null)
@@ -90,10 +97,10 @@ export default function VentesComptoirView() {
     resolver: zodResolver(venteSchema(totalTTC)),
     mode: 'onSubmit',
     defaultValues: {
-      clientId: null as number | null,
-      dateVente: todayIso(),
-      modePaiement: 'espèces' as 'espèces' | 'carte' | 'chèque',
-      montantPaye: 0,
+      clientId: venteEnCours?.clientId ?? null,
+      dateVente: venteEnCours?.dateVente ?? todayIso(),
+      modePaiement: venteEnCours?.modePaiement ?? 'espèces',
+      montantPaye: venteEnCours?.montantPaye ?? 0,
     },
   })
   const register = form.register as unknown as FieldRegister
@@ -162,28 +169,17 @@ export default function VentesComptoirView() {
     setCart((current) => current.filter((line) => line.lineId !== lineId))
   }
 
-  const submit = form.handleSubmit(async (values) => {
-    if (!user || !canEdit || !cashSession || !cart.length || !totals || pending.current) return
+  async function enregistrer(vente: VenteEnCours) {
+    if (!user || !canEdit || pending.current) return
     pending.current = true
+    setSaving(true)
+    setSaleError(null)
+    memoriserVenteEnCours(user.id, vente)
     try {
-      const created = await create({
-        clientId: values.clientId,
-        dateVente: values.dateVente,
-        caissier: `${user.prenom} ${user.nom}`.trim(),
-        modePaiement: values.modePaiement,
-        montantPaye: values.montantPaye,
-        // La monnaie n'est pas un champ saisi : elle vaut l'encaissement moins
-        // le total, et le serveur la recalcule de toute facon.
-        monnaie: values.modePaiement === 'espèces' ? Math.max(0, Math.round((values.montantPaye - totalTTC) * 100) / 100) : 0,
-        articles: cart.map((line) => ({
-          reference: line.reference,
-          designation: line.designation,
-          quantite: line.quantite,
-          prixUnitaire: line.prixUnitaire,
-          tauxTva: line.tauxTva,
-        })),
-      })
-      if (created === null) return
+      const created = await api.post<ApiVente>('/ventes', vente)
+      if (!Number.isInteger(created?.id) || created.id <= 0) throw new Error('La confirmation de la vente est illisible.')
+      memoriserVenteEnCours(user.id, null)
+      setVenteEnCours(null)
       setDialogOpen(false)
       setCart([])
       form.reset({
@@ -193,7 +189,40 @@ export default function VentesComptoirView() {
         montantPaye: 0,
       })
       toast.success(`Vente enregistrée : ${formatEuros(created.totalTTC ?? created.totalHT)} TTC.`)
-    } finally { pending.current = false }
+      pagination?.setPage(1)
+      reload()
+      invalidateReferentials(['/ventes'])
+    } catch (cause) {
+      // Un refus d’accès ou de quota ne confirme pas le résultat d’une vente déjà envoyée.
+      const refusDefinitif = cause instanceof ApiError && [
+        'VALIDATION_ERROR', 'CAISSE_FERMEE', 'CAISSE_MODIFIEE', 'TVA_MODIFIEE', 'UNKNOWN_REFERENCE', 'INVALID_PAYMENT',
+      ].includes(cause.code)
+      if (confirmationIncertaine(cause) || (venteEnCours && !refusDefinitif)) {
+        setVenteEnCours(vente)
+      } else {
+        memoriserVenteEnCours(user.id, null)
+        setVenteEnCours(null)
+        if (cause instanceof ApiError && ['CAISSE_MODIFIEE', 'CAISSE_FERMEE'].includes(cause.code)) reloadCashSession()
+      }
+      setSaleError(toErrorMessage(cause))
+    } finally {
+      pending.current = false
+      setSaving(false)
+    }
+  }
+
+  const submit = form.handleSubmit(async (values) => {
+    if (!user || !cashSession || !cart.length || !totals || pending.current) return
+    await enregistrer({
+      ...values,
+      cleOperation: cleOperation(),
+      sessionId: cashSession.id,
+      caissier: `${user.prenom} ${user.nom}`.trim(),
+      monnaie: values.modePaiement === 'espèces' ? Math.max(0, Math.round((values.montantPaye - totalTTC) * 100) / 100) : 0,
+      articles: cart.map(({ reference, designation, quantite, prixUnitaire, tauxTva }) => ({
+        reference, designation, quantite, prixUnitaire, tauxTva,
+      })),
+    })
   })
 
   const columns: ColumnDef<ApiVente>[] = [
@@ -258,12 +287,12 @@ export default function VentesComptoirView() {
         <button type="button" className="secondary-button" onClick={reloadData} disabled={loading || catalogue.loading || taxes.loading || busy}>
           <Icon name="rotate-ccw" size="sm" /> Actualiser
         </button>
-        {canEdit && <button type="button" className="primary-button" disabled={!cashSession || busy} aria-haspopup="dialog" onClick={() => setDialogOpen(true)}><Icon name="plus" size="sm" /> {cart.length ? 'Reprendre la vente' : 'Nouvelle vente'}</button>}
+        {canEdit && <button type="button" className="primary-button" disabled={(!cashSession && !venteEnCours) || busy} aria-haspopup="dialog" onClick={() => setDialogOpen(true)}><Icon name="plus" size="sm" /> {cart.length ? 'Reprendre la vente' : 'Nouvelle vente'}</button>}
         </>
       }
     >
       <ResourceBanners
-        error={dialogOpen ? null : error}
+        error={dialogOpen && (cashSession || venteEnCours) ? null : saleError ?? error}
         offline={offline}
         readOnly={canEdit ? null : 'La saisie des ventes est reservee a la caisse. Consultez le journal ci-dessous.'}
         resource="ventes"
@@ -279,9 +308,14 @@ export default function VentesComptoirView() {
       {cart.length > 0 && <p className="info-banner">Vente en préparation : {cart.length} ligne(s), {formatEuros(totalTTC)} TTC.</p>}
       {!totals && <p className="error-banner" role="alert">Le montant du panier dépasse la limite autorisée.</p>}
       {taxes.error && <p className="error-banner" role="alert">TVA indisponible : {taxes.error} <button type="button" onClick={taxes.reload}>Actualiser la TVA</button></p>}
-      <FormDialog open={dialogOpen && canEdit && cashSession !== null} title="Vente en cours" size="wide" busy={busy} onClose={() => setDialogOpen(false)} cancelLabel="Fermer et garder le panier">
-          <ResourceBanners error={error} offline={offline} readOnly={null} resource="ventes" />
-        <form onSubmit={submit} noValidate>
+      <FormDialog open={dialogOpen && canEdit && (cashSession !== null || venteEnCours !== null)} title="Vente en cours" size="wide" busy={busy} onClose={() => setDialogOpen(false)} cancelLabel="Fermer et garder le panier">
+        <ResourceBanners error={saleError} offline={offline} readOnly={null} resource="ventes" />
+        {venteEnCours && <p className="info-banner" role="status">Confirmation en attente. Vérifiez cette vente avant un nouvel encaissement.</p>}
+        <form onSubmit={venteEnCours ? (event) => {
+          event.preventDefault()
+          void enregistrer(venteEnCours)
+        } : submit} noValidate>
+          <fieldset className="form-dialog-fields" disabled={venteEnCours !== null}>
           <ErrorSummary errors={form.formState.errors} labels={FIELD_LABELS} />
 
           <div className="form-grid-2">
@@ -424,16 +458,17 @@ export default function VentesComptoirView() {
             {monnaie > 0 && <div><strong>Monnaie : {formatEuros(monnaie)}</strong></div>}
           </div>
 
+          </fieldset>
           <div className="form-actions">
             <button
               type="submit"
               className="primary-button"
-              disabled={saving || cart.length === 0 || !totals || modePaiement === undefined}
+              disabled={busy || (!venteEnCours && (cart.length === 0 || !totals || modePaiement === undefined))}
               title={cart.length === 0 ? 'Ajoutez au moins un article' : undefined}
             >
-              <Icon name="check" size="sm" /> Valider la vente
+              <Icon name="check" size="sm" /> {venteEnCours ? 'Vérifier la vente' : 'Valider la vente'}
             </button>
-            {cart.length > 0 && (
+            {!venteEnCours && cart.length > 0 && (
               <button type="button" className="secondary-button" onClick={() => setCart([])}>
                 Vider le panier
               </button>
@@ -445,6 +480,7 @@ export default function VentesComptoirView() {
       <DataTable
         columns={columns}
         rows={rows}
+        pagination={pagination}
         rowKey={(row) => String(row.id)}
         caption="Journal des ventes au comptoir"
         loading={loading}

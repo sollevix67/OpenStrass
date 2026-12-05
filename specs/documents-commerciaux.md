@@ -44,14 +44,13 @@ ne modifie ni vente ni devis, et n'enregistre aucun mouvement fiscal ou de stock
 | Numéro de vente affiché sur six chiffres, id interne conservé | Numéro D immuable conservé avec sa casse |
 | Date/heure de vente en Europe/Paris ; date seule sans heure ajoutée | Date du devis, validité et statut enregistrés |
 | Caissier enregistré dans la vente | Aucun auteur documentaire ajouté faute de donnée métier |
-| Client fourni par la route ; client de passage si absent | Coordonnées du clientSnapshot du devis |
+| Coordonnées client figées à la vente ; client de passage si absent | Coordonnées du clientSnapshot du devis |
 | HT, TVA et TTC fiscaux fournis | HT, TVA, TTC et montants de lignes figés |
 | Mode de paiement, montant reçu et monnaie rendue distincts | Notes conservées intégralement |
 
-La facture relit toujours les coordonnées client actuelles : les ventes ne
-contiennent pas d'instantané client. Cette harmonisation ne crée pas cet
-historique absent. Le devis conserve son instantané même après modification
-du client ou du catalogue.
+Les nouvelles factures conservent le numéro client, les coordonnées et le
+SIRET enregistrés lors de la vente. Pour les ventes historiques dépourvues
+d'instantané, la facture relit la fiche client encore liée à la vente.
 
 Les prix existants sont affichés comme prix nets HT convenus. Un prix brut,
 une remise ou un code TVA absent apparaît « — » ; aucune remise n'est calculée

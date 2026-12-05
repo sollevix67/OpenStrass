@@ -14,7 +14,7 @@ const euro = (value) => `${new Intl.NumberFormat('fr-FR', { minimumFractionDigit
 let server, browser, base, mode
 const check = (condition, label) => { assert.ok(condition, label); checks.push(`${mode} : ${label}`) }
 
-async function setup(catalogue = { normalReference: 'TVA-20', unavailable: false }) {
+async function setup(catalogue = { normalReference: 'TVA-20', unavailable: false }, checkout = {}) {
   const context = await browser.newContext({ locale: 'fr-FR', viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' })
   const articles = [
     { reference: catalogue.normalReference, designation: 'Article à TVA normale', prixUnitaireHT: 31, prixUnitaireTTC: 37.2, tvaId: 1 },
@@ -23,7 +23,7 @@ async function setup(catalogue = { normalReference: 'TVA-20', unavailable: false
   ].map((article) => ({ ...article, category: 'freins', quantite: 10, minimum: 0, sousCategorieId: null, emplacement: null, description: null, ean13: null, delaiDisponibilite: 0, forcerSurCommande: false }))
   const sales = [], scenarioWrites = []
   await context.route('**/api/**', async (route) => {
-    const request = route.request(), path = new URL(request.url()).pathname
+    const request = route.request(), url = new URL(request.url()), path = url.pathname
     if (request.method() === 'GET') {
       if (path === '/api/articles' && catalogue.unavailable) {
         return route.fulfill({ status: 503, json: { error: 'DATABASE_UNAVAILABLE' } })
@@ -32,7 +32,8 @@ async function setup(catalogue = { normalReference: 'TVA-20', unavailable: false
         : path === '/api/dashboard' ? { stockValue: 0, references: 2, lowStock: 0, pendingOrders: 0, lowStockItems: [], activity: [] }
         : path === '/api/articles' ? articles
         : path === '/api/tva' ? [{ id: 1, taux: 20 }, { id: 2, taux: 5.5 }]
-        : path === '/api/ventes' ? sales
+        : path === '/api/ventes' ? (url.searchParams.has('page') ? { rows: sales, hasNext: false } : sales)
+        : path === '/api/caisse/actuelle' && checkout.closed ? null
         : path === '/api/caisse/actuelle' ? { id: 17, utilisateurId: 7, caissier: 'Camille Test', statut: 'ouverte', fondsCaisse: 100, totalEspeces: 0, totalCartes: 0, totalCheques: 0, nombreVentes: 0, openedAt: '2026-11-14T08:00:00Z' }
         : []
       return route.fulfill({ status: 200, json })
@@ -43,6 +44,8 @@ async function setup(catalogue = { normalReference: 'TVA-20', unavailable: false
     const body = request.postDataJSON()
     scenarioWrites.push(body)
     writes.push({ mode, body })
+    const replay = sales.find((sale) => sale.cleOperation === body.cleOperation)
+    if (replay) return route.fulfill({ status: 201, json: replay })
     // Fixture indépendante du helper applicatif : montants connus pour ces
     // deux références, aucune reprise des totaux ou taux envoyés par le client.
     const lines = body.articles.map((line) => {
@@ -56,6 +59,10 @@ async function setup(catalogue = { normalReference: 'TVA-20', unavailable: false
     const totalTTC = Math.round((totalHT + totalTVA) * 100) / 100
     const sale = { id: sales.length + 1, ...body, sessionId: 17, articles: lines, totalHT, totalTVA, totalTTC, monnaie: body.modePaiement === 'espèces' ? Math.round((body.montantPaye - totalTTC) * 100) / 100 : 0, fingerprintVersion: 2, createdAt: '2026-11-14T10:00:00Z' }
     sales.push(sale)
+    if (checkout.dropNextResponse) {
+      checkout.dropNextResponse = false
+      return route.abort('connectionreset')
+    }
     return route.fulfill({ status: 201, json: sale })
   })
   const page = await context.newPage()
@@ -66,7 +73,7 @@ async function setup(catalogue = { normalReference: 'TVA-20', unavailable: false
   await page.evaluate(() => new Promise(requestAnimationFrame))
   await page.getByRole('button', { name: 'Nouvelle vente', exact: true }).click()
   const dialog = page.locator('dialog.form-dialog')
-  return { context, page, dialog, scenarioWrites }
+  return { context, page, dialog, scenarioWrites, sales }
 }
 
 async function totals(dialog, ht, tva, ttc, label) {
@@ -198,6 +205,27 @@ try {
       await quantity.fill('1')
       await totals(dialog, 1_000_000, 200_000, 1_200_000, 'R01 correction du panier hors limite : montants de nouveau calculables')
       check(await dialog.getByRole('button', { name: 'Valider la vente', exact: true }).isEnabled() && scenarioWrites.length === 0, 'R01 correction du panier hors limite : validation de nouveau disponible, aucune écriture automatique')
+      await context.close()
+    }
+    {
+      const checkout = { dropNextResponse: true, closed: false }
+      const { context, page, dialog, scenarioWrites, sales } = await setup(undefined, checkout)
+      await dialog.locator('[name="catalogueSelection"]').selectOption('TVA-20')
+      await dialog.locator('#montantPaye').fill('50')
+      await dialog.getByRole('button', { name: 'Valider la vente', exact: true }).click()
+      await dialog.getByText('Confirmation en attente.', { exact: false }).waitFor()
+      check(sales.length === 1 && scenarioWrites.length === 1 && await dialog.locator('#montantPaye').isDisabled(),
+        'Le serveur a enregistré la vente avant la coupure et le dialogue fige le panier à vérifier')
+      checkout.closed = true
+      await page.reload()
+      await page.getByRole('button', { name: 'Reprendre la vente', exact: true }).click()
+      check(await dialog.locator('#montantPaye').inputValue() === '50' && await dialog.getByText('TVA-20', { exact: true }).isVisible(),
+        'Au rechargement après clôture, le panier et le règlement sont restaurés')
+      await dialog.getByRole('button', { name: 'Vérifier la vente', exact: true }).click()
+      await dialog.waitFor({ state: 'hidden' })
+      assert.deepEqual(scenarioWrites[1], scenarioWrites[0])
+      check(sales.length === 1 && scenarioWrites.length === 2 && !await page.evaluate(() => sessionStorage.getItem('openstrass-vente-en-cours-7')),
+        'La vente est confirmée avec la même clé, puis retirée de la session du navigateur')
       await context.close()
     }
     await server.close()

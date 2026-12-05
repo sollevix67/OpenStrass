@@ -10,13 +10,13 @@ import { SUPPLIER_DELIVERY_OPTIONS } from '../options'
 import { toErrorMessage } from '../services/api'
 import { confirmationIncertaine, lireOperationsEnCours, memoriserOperation, transmettreOperation, type OperationFournisseur } from '../services/commandesFournisseurs'
 import type { ApiArticleACommander, ApiCommandeFournisseur, ApiFournisseur, ApiHoraireFournisseur } from '../services/contracts'
-import { AchatDialog, AffectationDialog, DetailsCommande, HoraireDialog, ReceptionCommandeDialog } from './commandes-fournisseurs/CommandeDialogs'
+import { AchatDialog, AffectationDialog, AnnulationReliquatDialog, DetailsCommande, HoraireDialog, ReceptionCommandeDialog } from './commandes-fournisseurs/CommandeDialogs'
 import '../commandesFournisseurs.css'
 
 type Cible =
   | { type: 'affectation'; besoin: ApiArticleACommander }
   | { type: 'commande'; besoins: ApiArticleACommander[]; fournisseur: ApiFournisseur; initialId: number }
-  | { type: 'reception' | 'detail'; commande: ApiCommandeFournisseur }
+  | { type: 'reception' | 'annulation' | 'detail'; commande: ApiCommandeFournisseur }
   | { type: 'horaire'; fournisseur: ApiFournisseur; horaire: ApiHoraireFournisseur }
 
 const sections = [
@@ -154,8 +154,12 @@ function CommandesFournisseurs({ utilisateurId, admin }: { utilisateurId: number
     { key: 'quantite', header: 'REÇU / COMMANDÉ', align: 'right', render: (c) => c.reliquatInconnu ? 'Reliquat à rapprocher'
       : `${c.articles.reduce((s, l) => s + l.quantiteRecue, 0)} / ${c.articles.reduce((s, l) => s + l.quantite, 0)}` },
     { key: 'actions', header: 'ACTIONS', render: (c) => !c.reliquatInconnu && (c.statut === 'envoyée' || c.statut === 'partielle') && c.articles.some((l) => l.quantiteRecue < l.quantite) &&
-      <button type="button" className="secondary-button" aria-haspopup="dialog" disabled={receptionsEnCours.has(c.id)}
-        aria-label={`Réceptionner la commande n° ${c.id}`} onClick={() => setCible({ type: 'reception', commande: c })}>Réceptionner</button> },
+      <div className="actions-cell">
+        <button type="button" className="secondary-button" aria-haspopup="dialog" disabled={receptionsEnCours.has(c.id)}
+          aria-label={`Réceptionner la commande n° ${c.id}`} onClick={() => setCible({ type: 'reception', commande: c })}>Réceptionner</button>
+        <button type="button" className="secondary-button" aria-haspopup="dialog" disabled={receptionsEnCours.has(c.id)}
+          aria-label={`Annuler le reliquat de la commande n° ${c.id}`} onClick={() => setCible({ type: 'annulation', commande: c })}>Annuler le reliquat</button>
+      </div> },
   ]
 
   const horaireColonnes: ColumnDef<ApiHoraireFournisseur>[] = [
@@ -213,6 +217,7 @@ function CommandesFournisseurs({ utilisateurId, admin }: { utilisateurId: number
     {cible?.type === 'affectation' && <AffectationDialog {...actions} besoin={cible.besoin} fournisseurs={actifs} />}
     {cible?.type === 'commande' && <AchatDialog {...actions} {...cible} transmit={transmettre} />}
     {cible?.type === 'reception' && <ReceptionCommandeDialog {...actions} commande={cible.commande} transmit={transmettre} />}
+    {cible?.type === 'annulation' && <AnnulationReliquatDialog {...actions} commande={cible.commande} />}
     {cible?.type === 'detail' && <DetailsCommande commande={cible.commande} onClose={actions.onClose} />}
     {cible?.type === 'horaire' && <HoraireDialog {...actions} fournisseur={cible.fournisseur} horaire={cible.horaire} />}
   </PageLayout>

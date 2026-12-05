@@ -12,6 +12,7 @@
  * metier parmi d'autres.
  */
 
+import { createHash } from 'node:crypto'
 import { Router, type Request } from 'express'
 import { desc, eq, lt, sql } from 'drizzle-orm'
 import { venteTotals, ventePayment, type TaxedLine } from '../../src/utils/venteTotals.js'
@@ -53,7 +54,7 @@ import {
   type VehiculePatch,
 } from './schemas.js'
 import { ClientRepository, FournisseurRepository, VehiculeRepository } from '../repositories/referentielRepositories.js'
-import { createVenteRepository } from '../repositories/documentRepositories.js'
+import { createVenteRepository, readClientSnapshot } from '../repositories/documentRepositories.js'
 import { generateVentePdf } from '../services/pdfInvoice.js'
 import { UtilisateurRepository } from '../repositories/utilisateurRepository.js'
 import { LivraisonRepository } from '../repositories/livraisonRepository.js'
@@ -322,6 +323,8 @@ export function createApiRouter(): Router {
     path: '/ventes',
     resource: 'Vente',
     repository: createVenteRepository,
+    selection: (client) => client.select({ id: schema.ventes.id, clientId: schema.ventes.client_id, dateVente: schema.ventes.date_vente })
+      .from(schema.ventes).orderBy(desc(schema.ventes.date_vente), desc(schema.ventes.id)),
     rolesWrite: CAISSE_WRITE,
     createSchema: venteBodySchema,
     headPatch: venteHeadPatchSchema,
@@ -329,11 +332,19 @@ export function createApiRouter(): Router {
     // avoir puis une nouvelle vente, jamais par une edition a posteriori.
     frozen: true,
     // Montants calculés une seule fois, après lecture des taux dans `before`.
-    toHead: (value) => ({
-      client_id: (value.clientId as number | null | undefined) ?? null,
-      date_vente: new Date(String(value.dateVente)),
-      mode_paiement: value.modePaiement,
-    }),
+    toHead: (value, request) => {
+      const date = new Date(String(value.dateVente))
+      const clientId = value.clientId ?? null
+      const head = { client_id: clientId, date_vente: date, mode_paiement: value.modePaiement }
+      if (!value.cleOperation) return head
+      const user = (request as AuthenticatedRequest).user
+      if (!user) throw new AuthError(401, 'UNAUTHENTICATED', 'Authentification requise.')
+      const empreinte = createHash('sha256').update(JSON.stringify([
+        user.id, value.sessionId ?? null, clientId, date.toISOString(), value.modePaiement,
+        value.montantPaye, value.monnaie ?? null, value.articles,
+      ])).digest('hex')
+      return { ...head, cle_operation: value.cleOperation, empreinte_operation: empreinte }
+    },
     toHeadPatch: (value) => ({
       ...(value.clientId !== undefined && { client_id: value.clientId }),
       ...(value.dateVente !== undefined && { date_vente: new Date(String(value.dateVente)) }),
@@ -375,6 +386,9 @@ export function createApiRouter(): Router {
               'Aucune caisse ouverte. Ouvrez votre caisse avant d\'enregistrer une vente.',
             )
           }
+          if (value.sessionId !== undefined && value.sessionId !== session.id) {
+            throw new RepositoryError(409, 'CAISSE_MODIFIEE', 'La caisse a changé. Vérifiez le panier avant de valider la vente.')
+          }
           sessionId = session.id
           // Figer le taux du catalogue dans la même transaction que la vente.
           const articles = value.articles
@@ -402,6 +416,7 @@ export function createApiRouter(): Router {
           }
           return {
             session_id: sessionId, caissier, fingerprint_version: 2,
+            client_snapshot: value.clientId == null ? null : await readClientSnapshot(tx, Number(value.clientId)),
             total_ht: totals.totalHT.toFixed(2), total_tva: totals.totalTVA.toFixed(2), total_ttc: totals.totalTTC.toFixed(2),
             montant_paye: Number(value.montantPaye).toFixed(2), monnaie: Number(value.monnaie).toFixed(2),
           }
@@ -478,6 +493,8 @@ export function createApiRouter(): Router {
     path: '/commandes',
     resource: 'Commande',
     repository: createCommandeRepository,
+    selection: (client) => client.select({ id: schema.commandes.id, dateCommande: schema.commandes.date_commande })
+      .from(schema.commandes).orderBy(desc(schema.commandes.date_commande), desc(schema.commandes.id)),
     rolesWrite: CAISSE_WRITE,
     createSchema: commandeBodySchema,
     headPatch: commandeHeadPatchSchema,
@@ -536,9 +553,6 @@ export function createApiRouter(): Router {
       client_id: value.clientId,
       date_retour: value.dateRetour,
       motif: value.motif,
-      // `montant_rembourse` est NOT NULL : on ecrit 0, le repository recalcule
-      // la somme des lignes a la lecture.
-      montant_rembourse: '0.00',
     }),
     toHeadPatch: (value) => ({
       ...(value.venteId !== undefined && { vente_id: value.venteId }),
@@ -659,7 +673,6 @@ export function createApiRouter(): Router {
 
   // --- Ventes : génération PDF de facture ---------------------------------
     // Génère une facture PDF pour une vente existante.
-    // Le client est récupéré dynamiquement depuis la vente.
     const ventesRouter = Router()
     router.use('/ventes', ventesRouter)
 
@@ -679,11 +692,8 @@ export function createApiRouter(): Router {
           return
         }
 
-        // Récupère le client s'il existe
-        let clientInfo: any = null
-        if (vente.clientId !== null) {
-          clientInfo = await new ClientRepository(client).findById(vente.clientId)
-        }
+        const clientInfo = await repo.findClientSnapshot(id)
+          ?? (vente.clientId === null ? null : await new ClientRepository(client).findById(vente.clientId))
 
         const pdfBuffer = await generateVentePdf(vente, clientInfo, getSettings().documentsPdf)
         response.setHeader('Content-Type', 'application/pdf')

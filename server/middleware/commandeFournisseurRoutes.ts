@@ -55,5 +55,16 @@ export function createCommandeFournisseurRouter(): Router {
     const user = (request as AuthenticatedRequest).user!
     response.status(201).json(await new CommandeFournisseurRepository(pool!).create(input, user.id))
   }))
+  router.post('/commandes-fournisseurs/:id/annuler', ...depot, handler(async (request, response) => {
+    const parsed = idParam.safeParse(request.params.id)
+    if (!parsed.success) {
+      response.status(400).json({ error: 'INVALID_ID', message: 'Identifiant de commande fournisseur invalide.' })
+      return
+    }
+    if (!requireDb(response)) return
+    const user = (request as AuthenticatedRequest).user!
+    await new CommandeFournisseurRepository(pool!).cancelRemaining(parsed.data, user.id)
+    response.status(204).end()
+  }))
   return router
 }

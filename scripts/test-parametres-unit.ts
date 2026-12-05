@@ -20,6 +20,8 @@ function pass(label: string) { checks++; console.log(`OK ${label}`) }
 try {
   equal(getSettings().caisse.maxFondsCaisse, 10000)
   pass('Ancienne configuration compatible avec le plafond de caisse par défaut')
+  deepEqual(getSettings().api, { maxRequests: 600, windowSeconds: 900 })
+  pass('Quota API par défaut dimensionné pour les postes qui partagent une adresse IP')
   await Promise.all([
     updateSettings((previous) => ({ ...previous, api: { maxRequests: 10, windowSeconds: 10 } }), 1),
     updateSettings((previous) => ({ ...previous, login: { maxAttempts: 3, windowSeconds: 10, blockSeconds: 10 } }), 2),

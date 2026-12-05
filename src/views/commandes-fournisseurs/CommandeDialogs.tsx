@@ -133,6 +133,17 @@ export function ReceptionCommandeDialog({ commande, transmit, ...actions }: Dial
   </FormulaireAchat>
 }
 
+export function AnnulationReliquatDialog({ commande, ...actions }: DialogActions & { commande: ApiCommandeFournisseur }) {
+  return <FormulaireAchat {...actions} title="Annuler le reliquat" submitLabel="Confirmer l’annulation"
+    description={`Commande fournisseur n° ${commande.id} · ${commande.fournisseur}`}
+    commit={async () => {
+      await api.post(`/commandes-fournisseurs/${commande.id}/annuler`)
+      return `Reliquat de la commande n° ${commande.id} annulé.`
+    }}>
+    <p>Les besoins d’achat seront recalculés à partir du stock et des réceptions enregistrées. Informez le fournisseur par votre canal habituel.</p>
+  </FormulaireAchat>
+}
+
 export function HoraireDialog({ fournisseur, horaire, ...actions }: DialogActions & { fournisseur: ApiFournisseur; horaire: ApiHoraireFournisseur }) {
   const [active, setActive] = useState(horaire.heureBlocage !== null)
   const [heure, setHeure] = useState(horaire.heureBlocage ?? '')

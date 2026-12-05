@@ -25,6 +25,7 @@ const csrf = 'achat-ui'
 const needsPath = '/articles-a-commander'
 const horairesPath = pathname + '/horaires'
 const commandPath = pathname + '/81/receptions'
+const cancelPath = pathname + '/82/annuler'
 const idFormat = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 async function setup(browser, base, role, mobile = false) {
@@ -106,6 +107,10 @@ async function setup(browser, base, role, mobile = false) {
       }
       if (state.receiptLost) { state.receiptLost = false; return route.abort('failed') }
       return route.fulfill({ json: state.receiptReplies.get(body.cleOperation) })
+    }
+    if (request.method() === 'POST' && path === cancelPath) {
+      state.commandes.find((order) => order.id === 82).statut = 'annulée'
+      return route.fulfill({ status: 204 })
     }
     throw new Error('Écriture inattendue ' + request.method() + ' ' + path)
   })
@@ -195,6 +200,7 @@ async function parcours(browser, base, mobile) {
     await button('Commandes passées').click()
     await page.getByRole('table').getByText('Reliquat à rapprocher', { exact: true }).waitFor()
     assert.equal(await button('Réceptionner la commande n° 9').count(), 0)
+    assert.equal(await button('Annuler le reliquat de la commande n° 9').count(), 0)
     await button('Consulter la commande n° 9').click()
     const historique = dialog.getByRole('row').nth(1).getByRole('cell')
     assert.deepEqual(await historique.allTextContents(), ['KIT-09Kit de montage', '—', '10,00 €', '6', '—', '—'])
@@ -232,8 +238,24 @@ async function parcours(browser, base, mobile) {
     await button('Consulter la commande n° 81').click()
     assert.equal(await dialog.getByRole('row').nth(1).getByRole('cell').last().innerText(), '3')
     if (output && !mobile) await dialog.screenshot({ path: join(output, 'attributions.png') })
+    await action('Fermer').click()
+    const original = state.commandes[0]
+    state.commandes.push({ ...original, id: 82, statut: 'partielle',
+      articles: [{ ...original.articles[0], quantiteRecue: 1, quantiteAttribuee: 1 }] })
+    await page.reload()
+    const annuler = button('Annuler le reliquat de la commande n° 82')
+    await annuler.click()
+    await action('Annuler').click()
+    assert.equal(state.writes.filter((write) => write.path === cancelPath).length, 0)
+    await annuler.click()
+    await action('Confirmer l’annulation').click()
+    await page.getByRole('table').getByText('annulée', { exact: true }).waitFor()
+    assert.equal(await annuler.count(), 0)
+    assert.equal(await button('Réceptionner la commande n° 82').count(), 0)
+    await button('Consulter la commande n° 82').click()
+    assert.equal(await dialog.getByRole('row').nth(1).getByRole('cell').last().innerText(), '1')
     assert.deepEqual(state.errors, [])
-    console.log((mobile ? 'Magasinier, 375 px' : 'Administrateur, 1365 px') + ' — affectation, filtres, horaires, commande et réceptions avec perte de réponse et attribution vérifiés.')
+    console.log((mobile ? 'Magasinier, 375 px' : 'Administrateur, 1365 px') + ' — affectation, horaires, achats, réceptions et annulation de reliquat vérifiés.')
   } finally { state.respond.resolve(); await context.close() }
 }
 

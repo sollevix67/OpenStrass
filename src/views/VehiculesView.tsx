@@ -68,7 +68,6 @@ export default function VehiculesView() {
   const toast = useToast()
   const { dialogProps, confirm } = useConfirm()
   const { rows, loading, saving, error, offline, reload, create, update, remove } = useResource<ApiVehicule>({
-    allowOfflineWrites: false,
     path: '/vehicules',
     sort: byImmatriculation,
   })

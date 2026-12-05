@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { api, setSessionToken, setCsrfToken, toErrorMessage, isAbortError } from '../services/api'
 import { AuthContext, type SessionUser, type AuthStatus } from './authContext'
 import type { LoginResponse, MeResponse } from '../services/contracts'
+import { invalidateReferentials } from '../hooks/useReferentials'
 
 /** Message dédié aux échecs d'authentification ; les autres erreurs restent brutes. */
 function toAuthError(error: unknown): string {
@@ -33,7 +34,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .get<MeResponse>('/auth/me', { signal: controller.signal })
       .then((response) => {
         setUser(response.user)
-        // Le serveur renouvelle le jeton CSRF à chaque `/me` : on le prend.
         setCsrfToken(response.csrfToken)
         setStatus('authenticated')
         setError(null)
@@ -56,6 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // memoire pour ne pas dependre d'un stockage persistant lisible.
       setSessionToken(response.token)
       setCsrfToken(response.csrfToken)
+      invalidateReferentials()
       setUser(response.user)
       setStatus('authenticated')
       setError(null)
@@ -75,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     setSessionToken(null)
     setCsrfToken(null)
+    invalidateReferentials()
     setUser(null)
     setStatus('anonymous')
   }, [])

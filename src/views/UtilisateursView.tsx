@@ -55,7 +55,6 @@ export default function UtilisateursView() {
   const toast = useToast()
   const { dialogProps, confirm } = useConfirm()
   const { rows, loading, saving, error, offline, reload, create, update, remove } = useResource<ApiUtilisateur>({
-    allowOfflineWrites: false,
     path: '/utilisateurs',
     sort: byName,
   })

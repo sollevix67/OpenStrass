@@ -24,10 +24,9 @@ liste, ferme le dialogue et réinitialise le formulaire.
 
 La création, la modification et la suppression sont réservées aux
 administrateurs et magasiniers ; les boutons sont désactivés pour le caissier.
-Les écritures Clients exigent une confirmation serveur (`useResource` avec
-`allowOfflineWrites: false`) : erreur réseau,
-service indisponible ou refus API conservent le formulaire et la liste,
-sans succès local simulé. Les autres vues conservent leur repli local existant.
+Les écritures exigent une confirmation du serveur. Une panne réseau ou un
+refus de l’API conserve le formulaire et la liste. Après confirmation, les
+sélecteurs de clients sont rechargés à leur prochaine utilisation.
 
 ## Numéro de client
 

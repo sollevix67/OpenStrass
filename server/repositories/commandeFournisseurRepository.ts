@@ -2,7 +2,7 @@ import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql
 import type { DeliveryMode, SupplierOrderStatus } from '../db/schema.js'
 import { dateParis } from '../services/documentNumbers.js'
 import { isSupplierOrderBlocked } from '../services/horairesFournisseur.js'
-import { listProcurementNeeds, withSupplyTransaction } from './approvisionnement.js'
+import { listProcurementNeeds, lockSupplierOrder, requireKnownSupplierRemainder, withSupplyTransaction } from './approvisionnement.js'
 import { RepositoryError } from './simpleRepositories.js'
 
 type Query = Pick<PoolConnection, 'query'>
@@ -120,6 +120,34 @@ export class CommandeFournisseurRepository {
 
   list() {
     return readOrders(this.pool)
+  }
+
+  cancelRemaining(commandeId: number, userId: number) {
+    return withSupplyTransaction(this.pool, async (connection) => {
+      const order = await lockSupplierOrder(connection, commandeId)
+      if (order.statut === 'annulée') return
+      if (order.statut !== 'envoyée' && order.statut !== 'partielle') {
+        throw new RepositoryError(409, 'COMMANDE_NON_ANNULABLE', 'Cette commande fournisseur n’a pas de reliquat à annuler.')
+      }
+      await requireKnownSupplierRemainder(connection, commandeId, order)
+      const [lines] = await connection.query<RowDataPacket[]>(
+        'SELECT reference FROM commande_four_lines WHERE commande_id = ? AND quantite_recue < quantite', [commandeId],
+      )
+      if (!lines.length) {
+        throw new RepositoryError(409, 'COMMANDE_NON_ANNULABLE', 'Cette commande fournisseur n’a pas de reliquat à annuler.')
+      }
+
+      // Sérialise la libération des besoins avec les achats et les entrées pour ces références.
+      const references = [...new Set(lines.map((line) => String(line.reference).toUpperCase()))].sort()
+      for (const reference of references) {
+        await connection.query('SELECT id FROM articles WHERE reference = ? FOR UPDATE', [reference])
+      }
+      await connection.execute("UPDATE commandes_fournisseurs SET statut = 'annulée' WHERE id = ?", [commandeId])
+      await connection.execute(
+        "INSERT INTO journal_actions (utilisateur_id, entite, entite_id, action, details) VALUES (?, 'commandes_fournisseurs', ?, 'modification', ?)",
+        [userId, String(commandeId), JSON.stringify({ type: 'ANNULATION_RELIQUAT', statutPrecedent: order.statut })],
+      )
+    })
   }
 
   assign(id: number, input: Affectation, userId: number) {

@@ -12,7 +12,7 @@
  * des lignes, ce qui empeche un total incoherent avec le detail.
  */
 
-import { eq, sql } from 'drizzle-orm'
+import { and, desc, eq, getTableColumns, inArray, ne, sql } from 'drizzle-orm'
 import type { MySql2Database } from 'drizzle-orm/mysql2'
 import type { AnyMySqlColumn, AnyMySqlTable } from 'drizzle-orm/mysql-core'
 import * as schema from '../db/schema.js'
@@ -20,7 +20,7 @@ import { toNumber, toDateString, toIsoString } from './mapping.js'
 import { toRepositoryError, type RepositoryError } from './simpleRepositories.js'
 import { RepositoryError as BusinessError } from './simpleRepositories.js'
 import { generateDocumentNumber } from '../services/documentNumbers.js'
-import { venteTotals } from '../../src/utils/venteTotals.js'
+import { MAX_AMOUNT_CENTS, venteTotals } from '../../src/utils/venteTotals.js'
 import type { DevisClientSnapshot } from './devisRepository.js'
 
 type Tables = typeof schema
@@ -59,6 +59,7 @@ export type LineInput = {
 
 /** Dossier de mapping : comment convertir entete et lignes d'une table donnee. */
 type DocumentMapping<TRow> = {
+  headDate: AnyMySqlColumn
   linesTable: AnyMySqlTable
   /** Colonne portant l'id de l'entete dans la table des lignes. */
   lineFk: AnyMySqlColumn
@@ -105,6 +106,9 @@ function toLine(input: LineInput, index: number): DocumentLine {
   }
 }
 
+export const DOCUMENT_PAGE_SIZE = 50
+const LINE_BATCH_SIZE = 1000
+
 export class DocumentRepository<TRow extends { id: number }> {
   constructor(
     protected readonly db: MySql2Database<Tables>,
@@ -114,15 +118,28 @@ export class DocumentRepository<TRow extends { id: number }> {
   ) {}
 
   async list(): Promise<TRow[]> {
-    const heads = await this.db.select().from(this.headTable)
-    return Promise.all(heads.map((head) => this.hydrate(head as unknown as Record<string, unknown>)))
+    return this.db.transaction(async (tx) => {
+      const heads = await tx.select().from(this.headTable)
+      return this.hydrate(tx, heads)
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
+  }
+
+  async listPage(page: number): Promise<{ rows: TRow[]; hasNext: boolean }> {
+    return this.db.transaction(async (tx) => {
+      const heads = await tx.select().from(this.headTable)
+        .orderBy(desc(this.mapping.headDate), desc(this.headId))
+        .limit(DOCUMENT_PAGE_SIZE + 1).offset((page - 1) * DOCUMENT_PAGE_SIZE)
+      const rows = await this.hydrate(tx, heads.slice(0, DOCUMENT_PAGE_SIZE))
+      return { rows, hasNext: heads.length > DOCUMENT_PAGE_SIZE }
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
   }
 
   async findById(id: number): Promise<TRow | null> {
-    const heads = await this.db.select().from(this.headTable).where(eq(this.headId, id)).limit(1)
-    const head = heads[0]
-    if (!head) return null
-    return this.hydrate(head as unknown as Record<string, unknown>)
+    return this.db.transaction(async (tx) => {
+      const heads = await tx.select().from(this.headTable).where(eq(this.headId, id)).limit(1)
+      const [row] = await this.hydrate(tx, heads)
+      return row ?? null
+    }, { isolationLevel: 'repeatable read', accessMode: 'read only' })
   }
 
   /**
@@ -219,16 +236,22 @@ export class DocumentRepository<TRow extends { id: number }> {
     }
   }
 
-  private async hydrate(raw: Record<string, unknown>): Promise<TRow> {
-    const id = Number(raw.id)
-    const rows = await this.db
-      .select()
-      .from(this.mapping.linesTable)
-      .where(eq(this.mapping.lineFk, id))
-    const lines = rows
-      .map((row) => this.mapping.mapLine(row as unknown as Record<string, unknown>))
-      .sort((a, b) => a.ligne - b.ligne)
-    return this.mapping.mapRow(raw, lines)
+  private async hydrate(tx: Tx, heads: Record<string, unknown>[]): Promise<TRow[]> {
+    const ids = heads.map((head) => Number(head.id))
+    const linesById = new Map<number, DocumentLine[]>()
+    const { lineFk, linesTable, mapLine, mapRow } = this.mapping
+    for (let start = 0; start < ids.length; start += LINE_BATCH_SIZE) {
+      const rows = await tx.select({ headId: lineFk, raw: getTableColumns(linesTable) })
+        .from(linesTable).where(inArray(lineFk, ids.slice(start, start + LINE_BATCH_SIZE)))
+      for (const { headId, raw } of rows) {
+        const id = Number(headId)
+        const line = mapLine(raw)
+        const lines = linesById.get(id)
+        if (lines) lines.push(line)
+        else linesById.set(id, [line])
+      }
+    }
+    return heads.map((head) => mapRow(head, linesById.get(Number(head.id))?.sort((a, b) => a.ligne - b.ligne) ?? []))
   }
 }
 
@@ -276,6 +299,7 @@ class ReceptionRepository extends DocumentRepository<ReceptionRow> {
 
 export function createReceptionRepository(db: MySql2Database<Tables>): DocumentRepository<ReceptionRow> {
   return new ReceptionRepository(db, schema.receptions, schema.receptions.id, {
+    headDate: schema.receptions.date_reception,
     linesTable: schema.receptionLines,
     lineFk: schema.receptionLines.reception_id,
     mapLine: (raw) => ({
@@ -334,8 +358,54 @@ export type VenteRow = {
   createdAt: string
 }
 
-export function createVenteRepository(db: MySql2Database<Tables>): DocumentRepository<VenteRow> {
-  return new DocumentRepository<VenteRow>(db, schema.ventes, schema.ventes.id, {
+export async function readClientSnapshot(tx: Tx, clientId: number): Promise<DevisClientSnapshot> {
+  const [client] = await tx.select().from(schema.clients).where(eq(schema.clients.id, clientId))
+  if (!client) throw new BusinessError(422, 'UNKNOWN_REFERENCE', 'Client inconnu.')
+  return {
+    nom: client.nom, prenom: client.prenom, email: client.email, telephone: client.telephone,
+    adresse: client.adresse, ville: client.ville, codePostal: client.code_postal,
+    numeroClient: client.numero_client, siret: client.siret, typeClient: client.type,
+  }
+}
+
+class VenteRepository extends DocumentRepository<VenteRow> {
+  async findClientSnapshot(id: number): Promise<DevisClientSnapshot | null> {
+    const [sale] = await this.db.select({ snapshot: schema.ventes.client_snapshot })
+      .from(schema.ventes).where(eq(schema.ventes.id, id)).limit(1)
+    return (sale?.snapshot as DevisClientSnapshot | null) ?? null
+  }
+
+  private async replay(cle: string, empreinte: unknown): Promise<VenteRow | null> {
+    const [sale] = await this.db.select({ id: schema.ventes.id, hash: schema.ventes.empreinte_operation })
+      .from(schema.ventes).where(eq(schema.ventes.cle_operation, cle)).limit(1)
+    if (!sale) return null
+    if (sale.hash !== empreinte) {
+      throw new BusinessError(409, 'VENTE_REPLAY_CONFLICT', 'Cette clé de vente correspond déjà à une autre saisie.')
+    }
+    return this.findById(sale.id)
+  }
+
+  override async create(
+    head: Record<string, unknown>, lines: LineInput[], hooks?: Parameters<DocumentRepository<VenteRow>['create']>[2],
+  ): Promise<VenteRow> {
+    const key = head.cle_operation as string | undefined
+    if (!key) return super.create(head, lines, hooks)
+    const existing = await this.replay(key, head.empreinte_operation)
+    if (existing) return existing
+    try {
+      return await super.create(head, lines, hooks)
+    } catch (error) {
+      // L’autre requête peut avoir validé la vente pendant l’attente du verrou de caisse.
+      const replayed = await this.replay(key, head.empreinte_operation)
+      if (replayed) return replayed
+      throw error
+    }
+  }
+}
+
+export function createVenteRepository(db: MySql2Database<Tables>): VenteRepository {
+  return new VenteRepository(db, schema.ventes, schema.ventes.id, {
+    headDate: schema.ventes.date_vente,
     linesTable: schema.venteLines,
     lineFk: schema.venteLines.vente_id,
     mapLine: baseLine,
@@ -395,6 +465,7 @@ export type CommandeRow = {
 
 export function createCommandeRepository(db: MySql2Database<Tables>): DocumentRepository<CommandeRow> {
   return new CommandeRepository(db, schema.commandes, schema.commandes.id, {
+    headDate: schema.commandes.date_commande,
     linesTable: schema.commandeLines,
     lineFk: schema.commandeLines.commande_id,
     mapLine: baseLine,
@@ -452,7 +523,7 @@ class CommandeRepository extends DocumentRepository<CommandeRow> {
       return await this.db.transaction(async (tx) => {
         const resolved = await this.lockReferences(tx, lines)
         const extra = hooks?.before ? await hooks.before(tx) : {}
-        const snapshot = await this.clientSnapshot(tx, Number(head.client_id))
+        const snapshot = await readClientSnapshot(tx, Number(head.client_id))
         let id = 0
         for (let attempt = 0; attempt < 12; attempt += 1) {
           try {
@@ -513,7 +584,7 @@ class CommandeRepository extends DocumentRepository<CommandeRow> {
         await this.lockReferences(tx, [], lines.map((line) => line.reference))
         const values: Record<string, unknown> = { ...patch }
         if (patch.client_id !== undefined && Number(patch.client_id) !== head.client_id) {
-          values.client_snapshot = await this.clientSnapshot(tx, Number(patch.client_id))
+          values.client_snapshot = await readClientSnapshot(tx, Number(patch.client_id))
         }
         await tx.update(schema.commandes).set(values).where(eq(schema.commandes.id, id))
         const [updated] = await tx.select().from(schema.commandes).where(eq(schema.commandes.id, id))
@@ -530,6 +601,9 @@ class CommandeRepository extends DocumentRepository<CommandeRow> {
         const [head] = await tx.select().from(schema.commandes).where(eq(schema.commandes.id, id)).for('update')
         if (!head) return false
         await this.requireMutable(tx, id)
+        const [livraison] = await tx.select({ id: schema.livraisons.id })
+          .from(schema.livraisons).where(eq(schema.livraisons.commande_id, id)).limit(1)
+        if (livraison) throw new BusinessError(409, 'IN_USE', 'Supprimez les livraisons rattachées avant de supprimer cette commande.')
         const lines = await tx.select().from(schema.commandeLines).where(eq(schema.commandeLines.commande_id, id))
         await this.lockReferences(tx, [], lines.map((line) => line.reference))
         const [result] = await tx.delete(schema.commandes).where(eq(schema.commandes.id, id))
@@ -570,15 +644,6 @@ class CommandeRepository extends DocumentRepository<CommandeRow> {
     return resolved
   }
 
-  private async clientSnapshot(tx: Tx, clientId: number): Promise<DevisClientSnapshot> {
-    const [client] = await tx.select().from(schema.clients).where(eq(schema.clients.id, clientId))
-    if (!client) throw new BusinessError(422, 'UNKNOWN_REFERENCE', 'Client inconnu.')
-    return {
-      nom: client.nom, prenom: client.prenom, email: client.email, telephone: client.telephone,
-      adresse: client.adresse, ville: client.ville, codePostal: client.code_postal,
-      numeroClient: client.numero_client, siret: client.siret, typeClient: client.type,
-    }
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -596,8 +661,115 @@ export type RetourRow = {
   createdAt: string
 }
 
+type RetourHead = typeof schema.retours.$inferInsert
+type RetourPriceLine = { reference: string; quantite: number; prixUnitaire: number | string }
+
+function retourCents(lines: readonly RetourPriceLine[]): number {
+  return lines.reduce((sum, line) => sum + Math.round(Number(line.prixUnitaire) * 100) * line.quantite, 0)
+}
+
+function retourAmount(lines: readonly LineInput[]): string {
+  const cents = retourCents(lines)
+  if (cents > MAX_AMOUNT_CENTS) throw new BusinessError(422, 'INVALID_AMOUNT', 'Le remboursement dépasse le montant maximal autorisé.')
+  return (cents / 100).toFixed(2)
+}
+
+function quantitiesByReference(lines: readonly RetourPriceLine[]) {
+  const totals = new Map<string, { quantity: number; prices: Map<number, number> }>()
+  for (const line of lines) {
+    const reference = line.reference.toUpperCase()
+    const bucket = totals.get(reference) ?? { quantity: 0, prices: new Map<number, number>() }
+    const price = Math.round(Number(line.prixUnitaire) * 100)
+    bucket.quantity += line.quantite
+    bucket.prices.set(price, (bucket.prices.get(price) ?? 0) + line.quantite)
+    totals.set(reference, bucket)
+  }
+  return totals
+}
+
+class RetourRepository extends DocumentRepository<RetourRow> {
+  override async create(head: Record<string, unknown>, lines: LineInput[]): Promise<RetourRow> {
+    return super.create(head, lines, {
+      before: async (tx) => {
+        await this.validateSale(tx, head as RetourHead, lines)
+        return { montant_rembourse: retourAmount(lines) }
+      },
+    })
+  }
+
+  override updateHead(id: number, patch: Record<string, unknown>): Promise<RetourRow | null> {
+    return this.updateRetour(id, patch)
+  }
+
+  override replaceLines(id: number, lines: LineInput[]): Promise<RetourRow | null> {
+    return this.updateRetour(id, { montant_rembourse: retourAmount(lines) }, lines)
+  }
+
+  private async updateRetour(id: number, patch: Partial<RetourHead>, replacement?: LineInput[]): Promise<RetourRow | null> {
+    try {
+      return await this.db.transaction(async (tx) => {
+        const [head] = await tx.select().from(schema.retours).where(eq(schema.retours.id, id)).for('update')
+        if (!head) return null
+        const next = { ...head, ...patch }
+        const lines = replacement ? replacement.map(toLine) : (await tx.select().from(schema.retourLines)
+          .where(eq(schema.retourLines.retour_id, id)).orderBy(schema.retourLines.ligne)).map(baseLine)
+        await this.validateSale(tx, next, lines, id)
+        if (replacement) {
+          await tx.delete(schema.retourLines).where(eq(schema.retourLines.retour_id, id))
+          await this.mapping.insertLines(tx, replacement, id)
+        }
+        if (Object.keys(patch).length) await tx.update(schema.retours).set(patch).where(eq(schema.retours.id, id))
+        return this.mapping.mapRow(next, lines)
+      }, { isolationLevel: 'read committed' })
+    } catch (error) {
+      throw toRepositoryError(error)
+    }
+  }
+
+  private async validateSale(tx: Tx, head: RetourHead, lines: readonly RetourPriceLine[], id?: number): Promise<void> {
+    if (head.vente_id == null) return
+    // Ce verrou sérialise les retours ajoutés ou modifiés sur la même vente.
+    const [sale] = await tx.select({ clientId: schema.ventes.client_id }).from(schema.ventes)
+      .where(eq(schema.ventes.id, head.vente_id)).for('update')
+    if (!sale) throw new BusinessError(422, 'UNKNOWN_REFERENCE', 'Vente d’origine inconnue.')
+    if (sale.clientId !== head.client_id) throw new BusinessError(422, 'RETOUR_CLIENT_MISMATCH', 'Le client doit être celui de la vente d’origine. Une vente anonyme relève d’un retour sans vente rattachée.')
+
+    const sold = await tx.select({ reference: schema.venteLines.reference, prixUnitaire: schema.venteLines.prix_unitaire, quantite: schema.venteLines.quantite })
+      .from(schema.venteLines).where(eq(schema.venteLines.vente_id, head.vente_id))
+    const previous = await tx.select({
+      reference: schema.retourLines.reference,
+      prixUnitaire: schema.retourLines.prix_unitaire,
+      quantite: sql<number>`SUM(${schema.retourLines.quantite})`.mapWith(Number),
+    }).from(schema.retours).innerJoin(schema.retourLines, eq(schema.retourLines.retour_id, schema.retours.id))
+      .where(and(eq(schema.retours.vente_id, head.vente_id), id === undefined ? undefined : ne(schema.retours.id, id)))
+      .groupBy(schema.retourLines.reference, schema.retourLines.prix_unitaire)
+
+    const soldByReference = quantitiesByReference(sold)
+    const previousByReference = quantitiesByReference(previous)
+    for (const [reference, requested] of quantitiesByReference(lines)) {
+      const original = soldByReference.get(reference)
+      if (!original) throw new BusinessError(422, 'RETOUR_REFERENCE_NOT_SOLD', `Référence absente de la vente : ${reference}.`)
+      const alreadyReturned = previousByReference.get(reference)
+      if (requested.quantity + (alreadyReturned?.quantity ?? 0) > original.quantity) {
+        throw new BusinessError(409, 'RETOUR_QUANTITY_EXCEEDED', `La quantité encore disponible au retour est insuffisante pour ${reference}.`)
+      }
+      for (const [price, quantity] of requested.prices) {
+        const soldQuantity = original.prices.get(price)
+        if (soldQuantity === undefined) throw new BusinessError(422, 'RETOUR_PRICE_MISMATCH', `Utilisez le prix unitaire HT de la vente pour ${reference}.`)
+        if (quantity + (alreadyReturned?.prices.get(price) ?? 0) > soldQuantity) {
+          throw new BusinessError(409, 'RETOUR_QUANTITY_EXCEEDED', `La quantité encore disponible à ce prix est insuffisante pour ${reference}.`)
+        }
+      }
+    }
+    if (retourCents(previous) + retourCents(lines) > retourCents(sold)) {
+      throw new BusinessError(409, 'RETOUR_AMOUNT_EXCEEDED', 'Le remboursement cumulé dépasse le montant HT de la vente.')
+    }
+  }
+}
+
 export function createRetourRepository(db: MySql2Database<Tables>): DocumentRepository<RetourRow> {
-  return new DocumentRepository<RetourRow>(db, schema.retours, schema.retours.id, {
+  return new RetourRepository(db, schema.retours, schema.retours.id, {
+    headDate: schema.retours.date_retour,
     linesTable: schema.retourLines,
     lineFk: schema.retourLines.retour_id,
     mapLine: baseLine,

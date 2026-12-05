@@ -15,6 +15,7 @@ export type ArticleBody = {
   category: string
   prixUnitaireHT: number
   quantite: number
+  quantiteAvant?: number
   minimum: number
   emplacement: string
   description?: string
@@ -251,6 +252,9 @@ export function validateArticleBody(body: unknown, options: { partial?: boolean 
     prixUnitaireHT: readNumber(source, 'prixUnitaireHT', errors),
     quantite: readStockQuantity(source['quantite'], 'quantite', errors),
     minimum: readStockQuantity(source['minimum'], 'minimum', errors),
+  }
+  if ('quantiteAvant' in source) {
+    value.quantiteAvant = readStockQuantity(source['quantiteAvant'], 'quantiteAvant', errors)
   }
 
   const description = readString(source, 'description', 2000, false, errors)

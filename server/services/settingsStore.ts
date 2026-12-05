@@ -8,7 +8,7 @@ import { apiLimitsSchema, loginLimitsSchema, caisseSettingsSchema, DEFAULT_CAISS
 import { validateDocumentsPdfSettings } from './documentsPdfSettings.js'
 
 const storageSchema = z.object({
-  api: apiLimitsSchema.default({ maxRequests: 100, windowSeconds: 900 }),
+  api: apiLimitsSchema.default({ maxRequests: 600, windowSeconds: 900 }),
   login: loginLimitsSchema.default({ maxAttempts: 10, windowSeconds: 900, blockSeconds: 900 }),
   caisse: caisseSettingsSchema.default(DEFAULT_CAISSE_SETTINGS),
   documentsPdf: documentsPdfSettingsSchema.default(DEFAULT_DOCUMENTS_PDF_SETTINGS),

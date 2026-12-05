@@ -209,9 +209,9 @@ try {
   passed('Allocations historiques excédentaires signalées sans réécriture')
 
   const catalogue = (await call<ArticleRow>(articlePath, magasinier)).body
-  function editQuantity(quantite: number, designation = 'Article modifié', minimum = 2) {
+  function editQuantity(quantite: number, designation = 'Article modifié', minimum = 2, quantiteAvant?: number) {
     return call<ArticleRow & { error?: string }>(articlePath, magasinier, {
-      ...catalogue, category: 'freins', designation, minimum, quantite,
+      ...catalogue, category: 'freins', designation, minimum, quantite, quantiteAvant,
     }, true, 'PUT')
   }
   function adjust(delta: number | string) {
@@ -249,6 +249,25 @@ try {
   deepEqual(changed.allocations, [{ emplacement_id: source, quantite: 5 }])
   deepEqual(changed.movements, [-5, 2, -1].map((delta) => ({ delta, reason: 'AJUSTEMENT_MANUEL' })))
   passed('Stock non affecté ajusté et chaque variation réelle journalisée une fois, y compris en édition')
+
+  await reset([], 10)
+  const openedQuantity = (await call<ArticleRow>(articlePath, magasinier)).body.quantite
+  equal((await adjust(2)).body.quantite, 12)
+  const afterEntry = await snapshot()
+  const renamed = await editQuantity(openedQuantity, 'Désignation actualisée', 3, openedQuantity)
+  equal(renamed.status, 200)
+  equal(renamed.body.designation, 'Désignation actualisée')
+  equal(renamed.body.quantite, 12)
+  const afterRename = await snapshot()
+  equal(afterRename.minimum, 3)
+  deepEqual(afterRename.movements, afterEntry.movements)
+  const stale = await editQuantity(9, 'Désignation à conserver', 4, openedQuantity)
+  equal(stale.status, 409)
+  equal(stale.body.error, 'STOCK_CHANGED')
+  deepEqual(await snapshot(), afterRename)
+  equal((await editQuantity(11, renamed.body.designation, 3, 12)).body.quantite, 11)
+  equal((await editQuantity(11, renamed.body.designation, 3, 11.5)).status, 422)
+  passed('Une fiche ouverte avant une entrée conserve le stock et refuse un changement absolu périmé')
 
   await reset([], 0)
   equal((await adjust(-1)).body.error, 'INSUFFICIENT_STOCK')

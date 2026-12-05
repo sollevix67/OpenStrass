@@ -53,7 +53,7 @@ export function useStock(): UseStockResult {
   const [query, setQuery] = useState('')
   const [sortKey] = useState<StockSortKey>('reference')
   const [sortDirection] = useState<'asc' | 'desc'>('asc')
-  const [editing, setEditing] = useState<Article | null>(null)
+  const [editing, setEditing] = useState<(Article & { quantiteAvant: number }) | null>(null)
   const [nonce, setNonce] = useState(0)
   const abortRef = useRef<AbortController | null>(null)
   const adjusting = useRef(false)
@@ -174,11 +174,7 @@ export function useStock(): UseStockResult {
         return true
       } catch (cause) {
         if (isAbortError(cause)) return false
-        if (isApiUnavailable(cause)) {
-          setArticles((prev) => prev.filter((item) => item.reference !== reference))
-          setOffline(true)
-          return true
-        }
+        if (isApiUnavailable(cause)) setOffline(true)
         setError(toErrorMessage(cause))
         return false
       } finally {
@@ -202,7 +198,7 @@ export function useStock(): UseStockResult {
     sortKey,
     sortDirection,
     editing,
-    startEditing: setEditing,
+    startEditing: (article) => setEditing({ ...article, quantiteAvant: article.quantite }),
     updateEditing: (patch: Partial<Article>) => setEditing((prev) => (prev ? { ...prev, ...patch } : prev)),
     cancelEditing: () => setEditing(null),
     saveEditing,

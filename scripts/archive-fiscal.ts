@@ -7,8 +7,8 @@
  */
 
 import 'dotenv/config'
-import { createHash } from 'node:crypto'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdir, readFile, rename, rmdir, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import mysql from 'mysql2/promise'
@@ -49,7 +49,17 @@ type ArchiveHeader = {
 }
 type ArchiveRecord = ArchivedSale | { type: 'chain-context'; vente: ArchivedSale }
 
+const anneeParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', year: 'numeric' })
+const heureParis = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' })
+
+function debutAnneeUtc(annee: number): string {
+  const midnightUtc = new Date(Date.UTC(annee, 0, 1))
+  const decalageHeures = Number(heureParis.formatToParts(midnightUtc).find((part) => part.type === 'hour')!.value)
+  return new Date(midnightUtc.getTime() - decalageHeures * 3_600_000).toISOString().slice(0, 19).replace('T', ' ')
+}
+
 function saleYear(vente: ArchivedSale): number {
+  // Les archives existantes sans archiveYear ont été vérifiées selon le calendrier UTC.
   return vente.archiveYear ?? new Date(vente.dateVente).getUTCFullYear()
 }
 
@@ -174,26 +184,27 @@ async function verify(file: string): Promise<void> {
 }
 
 async function archive(annee: number, sortie?: string): Promise<void> {
-  if (!process.env.DB_HOST || !process.env.DB_NAME || !process.env.DB_USER || !process.env.DB_PASSWORD) {
-    throw new Error('Variables DB_* absentes : renseignez le fichier .env.')
+  const { effectiveDatabaseSettings } = await import('../server/services/settingsStore.js')
+  const settings = effectiveDatabaseSettings()
+  if (!settings.host || !settings.database || !settings.user) {
+    throw new Error('Renseignez la connexion MariaDB dans les paramètres ou les variables DB_*.')
   }
-  const connection = await mysql.createConnection({
-    host: process.env.DB_HOST, port: Number(process.env.DB_PORT ?? 3306), user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD, database: process.env.DB_NAME,
-  })
+  // Drizzle stocke les dates de vente UTC dans les colonnes DATETIME.
+  const connection = await mysql.createConnection({ ...settings, timezone: 'Z', connectTimeout: 5000 })
   let content: string
+  let ventes: number
   try {
     await connection.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ')
     await connection.query('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY')
     const [bounds] = await connection.query<mysql.RowDataPacket[]>(
       'SELECT MAX(id) AS last_id FROM ventes WHERE date_vente >= ? AND date_vente < ?',
-      [`${annee}-01-01 00:00:00`, `${annee + 1}-01-01 00:00:00`],
+      [debutAnneeUtc(annee), debutAnneeUtc(annee + 1)],
     )
     const builder = new FiscalArchiveBuilder(annee, Number(bounds[0].last_id ?? 0))
     let afterId = 0
     for (;;) {
       const [rawVentes] = await connection.query<mysql.RowDataPacket[]>(
-        'SELECT v.*, YEAR(v.date_vente) AS archive_year FROM ventes v WHERE v.id > ? ORDER BY v.id LIMIT 1000', [afterId],
+        'SELECT * FROM ventes WHERE id > ? ORDER BY id LIMIT 1000', [afterId],
       )
       if (rawVentes.length === 0) break
       const ids = rawVentes.map((vente) => Number(vente.id))
@@ -217,13 +228,15 @@ async function archive(annee: number, sortie?: string): Promise<void> {
         totalTVA: vente.total_tva === null ? null : Number(vente.total_tva), totalTTC: vente.total_ttc === null ? null : Number(vente.total_ttc),
         montantPaye: Number(vente.montant_paye), monnaie: Number(vente.monnaie), degrade: Boolean(vente.degrade),
         fingerprint: vente.fingerprint === null ? null : String(vente.fingerprint),
-        archiveYear: Number(vente.archive_year), articles: bySale.get(Number(vente.id)) ?? [],
+        archiveYear: Number(anneeParis.format(vente.date_vente as Date)), articles: bySale.get(Number(vente.id)) ?? [],
       })
       afterId = ids[ids.length - 1]
     }
     content = builder.finish()
-    const controle = verifyFiscalArchive(content).controle
+    const result = verifyFiscalArchive(content)
+    const { controle } = result
     if (!controle.intacte) throw new Error(`Refus d'archiver : chaîne rompue sur la vente #${controle.rupture}.`)
+    ventes = result.ventes
     await connection.commit()
   } catch (error) {
     await connection.rollback()
@@ -234,12 +247,24 @@ async function archive(annee: number, sortie?: string): Promise<void> {
 
   const dossier = sortie ?? path.join('archives', String(annee))
   await mkdir(dossier, { recursive: true })
-  const fichier = path.join(dossier, `ventes-${annee}.jsonl`)
+  const nom = `ventes-${annee}`
+  const dossierArchive = `${nom}-${randomUUID()}`
+  const temporaire = path.join(dossier, `.${dossierArchive}.tmp`)
+  const destination = path.join(dossier, dossierArchive)
+  const jsonl = path.join(temporaire, nom + '.jsonl')
+  const sha256 = path.join(temporaire, nom + '.sha256')
   const empreinte = createHash('sha256').update(content, 'utf8').digest('hex')
-  await writeFile(fichier, content, 'utf8')
-  await writeFile(path.join(dossier, `ventes-${annee}.sha256`), `${empreinte}  ventes-${annee}.jsonl\n`, 'utf8')
-  const result = verifyFiscalArchive(content)
-  console.log(`Année ${annee} : ${result.ventes} vente(s), archive ${fichier}`)
+  await mkdir(temporaire, { mode: 0o700 })
+  try {
+    await writeFile(jsonl, content, { encoding: 'utf8', mode: 0o600, flag: 'wx', flush: true })
+    await writeFile(sha256, `${empreinte}  ${nom}.jsonl\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx', flush: true })
+    await rename(temporaire, destination)
+  } catch (error) {
+    await Promise.allSettled([unlink(jsonl), unlink(sha256)])
+    await rmdir(temporaire).catch(() => {})
+    throw error
+  }
+  console.log(`Année ${annee} : ${ventes} vente(s), archive ${path.join(destination, nom + '.jsonl')}`)
   console.log(`Empreinte SHA-256 : ${empreinte}`)
   console.log('Conserver sur deux supports distincts ; tester la restauration chaque année ; nommer un responsable.')
 }
@@ -249,7 +274,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     const [, , argument, ...reste] = process.argv
     if (argument === '--verifier') await verify(reste[0])
     else {
-      const annee = Number(argument ?? new Date().getFullYear() - 1)
+      const annee = Number(argument ?? Number(anneeParis.format(new Date())) - 1)
       if (!Number.isInteger(annee) || annee < 2000 || annee > 9998) throw new Error('Année invalide. Exemple : 2025.')
       await archive(annee, reste[0])
     }

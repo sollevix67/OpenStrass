@@ -10,6 +10,7 @@
 
 import type { z } from 'zod'
 import { handler, parseBody, requireDb, requireId, type Db } from './crud.js'
+import { DOCUMENT_PAGE_SIZE } from '../repositories/documentRepositories.js'
 import type { DocumentRepository, DocumentLine, Transaction } from '../repositories/documentRepositories.js'
 import type { UserRole } from '../db/schema.js'
 import { requireRole } from './auth.js'
@@ -47,6 +48,7 @@ export function documentRoutes<TRow extends { id: number }>(options: {
   path: string
   resource: string
   repository: (client: Db) => DocumentRepository<TRow>
+  selection?: (client: Db) => Promise<unknown[]>
   /**
    * Schema de creation complet. Doit etre un `ZodObject` exposant un champ
    * `articles` : la route de remplacement des lignes en extrait la liste via
@@ -54,7 +56,7 @@ export function documentRoutes<TRow extends { id: number }>(options: {
    */
   createSchema: z.ZodObject<{ articles: z.ZodType }>
   headPatch: z.ZodType<HeadPatch>
-  toHead: (value: DocumentValue) => Record<string, unknown>
+  toHead: (value: DocumentValue, request: Request) => Record<string, unknown>
   toHeadPatch: (value: HeadPatch) => Record<string, unknown>
   rolesWrite: readonly UserRole[]
   /**
@@ -106,10 +108,21 @@ export function documentRoutes<TRow extends { id: number }>(options: {
 
   router.get(
     path,
-    handler(async (_request, response) => {
+    handler(async (request, response) => {
       const client = requireDb(response)
       if (!client) return
-      response.json(await repository(client).list())
+      const { page } = request.query
+      if (page !== undefined) {
+        if (typeof page !== 'string' || !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page) * DOCUMENT_PAGE_SIZE)) {
+          response.status(400).json({ error: 'INVALID_PAGE', message: 'Numéro de page invalide.' })
+          return
+        }
+        response.json(await repository(client).listPage(Number(page)))
+        return
+      }
+      response.json(options.selection && request.query.selection === 'true'
+        ? await options.selection(client)
+        : await repository(client).list())
     }),
   )
 
@@ -137,7 +150,7 @@ export function documentRoutes<TRow extends { id: number }>(options: {
       if (!client) return
       const value = parseBody(createSchema, request.body) as DocumentValue
       const hooks = options.createHooks?.(value, request)
-      const created = await repository(client).create(toHead(value), value.articles, hooks)
+      const created = await repository(client).create(toHead(value, request), value.articles, hooks)
       response.status(201).json(created)
     }),
   ]

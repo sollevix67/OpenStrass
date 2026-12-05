@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import type { RowDataPacket } from 'mysql2/promise'
+import type { ResultSetHeader, RowDataPacket } from 'mysql2/promise'
 import type { ApiDevis, ApiParametres, ApiVente } from '../src/services/contracts.js'
 import { DEFAULT_DOCUMENTS_PDF_SETTINGS, DOCUMENTS_PDF_LIMITS, type DocumentsPdfSettings } from '../src/schemas/parametres.js'
 import { createTestEnvironment } from './lib/test-environment.js'
@@ -165,11 +165,16 @@ try {
     'INSERT INTO articles(reference, designation, category, unit_price_ht, tva_id) VALUES (?, ?, ?, ?, (SELECT id FROM tva WHERE taux = ? LIMIT 1))',
     ['PDF-QUOTE', 'Article devis fictif', 'freins', 10, 5.5],
   )
-  const createdClient = await call<{ id: number }>('/clients', admin, 'POST', {
+  const clientPayload = {
     nom: 'Client PDF fictif', prenom: 'Camille', telephone: '0388000011', email: 'pdf@example.test',
     adresse: '10 rue de l’Exemple', ville: 'Strasbourg', codePostal: '67000', type: 'particulier',
+  }
+  const createdClient = await call<{ id: number }>('/clients', admin, 'POST', {
+    ...clientPayload, type: 'professionnel', siret: '12345678901234',
   })
   assert.equal(createdClient.status, 201)
+  const quoteClient = await call<{ id: number }>('/clients', admin, 'POST', { ...clientPayload, email: 'devis@example.test' })
+  assert.equal(quoteClient.status, 201)
   assert.equal((await call('/caisse/ouvrir', caissier, 'POST', { fondsCaisse: 0 })).status, 201)
   const createdSale = await call<ApiVente>('/ventes', caissier, 'POST', {
     clientId: createdClient.data.id, dateVente: new Date().toISOString(), modePaiement: 'espèces', montantPaye: 40,
@@ -178,7 +183,7 @@ try {
   assert.equal(createdSale.status, 201, JSON.stringify(createdSale.data))
   const sale = createdSale.data
   const createdQuote = await call<ApiDevis>('/devis', caissier, 'POST', {
-    clientId: createdClient.data.id, dateDevis: date, dateValidite: '2099-12-31', notes: 'NOTE_DEVIS_FICTIVE',
+    clientId: quoteClient.data.id, dateDevis: date, dateValidite: '2099-12-31', notes: 'NOTE_DEVIS_FICTIVE',
     articles: [{ reference: 'PDF-QUOTE', quantite: 2, prixUnitaire: 10 }],
   })
   assert.equal(createdQuote.status, 201, JSON.stringify(createdQuote.data))
@@ -268,6 +273,23 @@ try {
   }
   assert.deepEqual(await snapshot(), afterRestart)
   passed('Retour aux defaults par sauvegarde explicite, sans toucher aux documents historiques ni aux autres données')
+
+  const clientPath = `/clients/${createdClient.data.id}`
+  const [historical] = await connection.execute<ResultSetHeader>(
+    "INSERT INTO ventes (client_id, date_vente, caissier) VALUES (?, '2020-01-02 10:00:00', 'Historique de recette')",
+    [createdClient.data.id],
+  )
+  const edited = await call(clientPath, restartedAdmin, 'PUT', { nom: 'Client remplacé', adresse: '13 rue Modifiée', siret: '98765432109876' })
+  assert.equal(edited.status, 200, JSON.stringify(edited.data))
+  assert.ok((await pdf(`/ventes/${historical.insertId}/facture`, restartedCashier)).text.includes('Client remplacé'))
+  const reissued = await pdf(invoicePath, restartedCashier)
+  assert.ok(reissued.text.includes('Client PDF fictif') && reissued.text.includes('12345678901234') && reissued.text.includes(clientPayload.adresse))
+  assert.ok(!reissued.text.includes('Client remplacé') && !reissued.text.includes('98765432109876'))
+  assert.equal((await request(clientPath, restartedAdmin, 'DELETE')).status, 204)
+  const afterDeletion = await pdf(invoicePath, restartedCashier)
+  assert.equal(afterDeletion.text, reissued.text)
+  assert.equal((await call<ApiVente>(`/ventes/${sale.id}`, restartedCashier)).data.clientId, null)
+  passed('Identité, adresse et SIRET figés après modification et suppression du client, avec relecture des factures historiques')
 } finally { await environment.close() }
 assert.equal(existsSync(settingsPath), false, 'La configuration jetable a été nettoyée')
 console.log(`${groups} groupes API Documents PDF réussis ; base/API/configuration jetables nettoyées.`)

@@ -46,9 +46,9 @@ export default function ReceptionsView() {
   const { user } = useAuth()
   const toast = useToast()
   const { dialogProps, confirm } = useConfirm()
-  const { rows, loading, saving, error, offline, reload, create, remove } = useResource<ApiReception>({
-    allowOfflineWrites: false,
+  const { rows, loading, saving, error, offline, reload, create, remove, pagination } = useResource<ApiReception>({
     path: '/receptions',
+    paginated: true,
     sort: byDateDesc,
   })
   const suppliers = useRemoteValue<ApiFournisseur[]>('/fournisseurs')
@@ -434,6 +434,7 @@ export default function ReceptionsView() {
       <DataTable
         columns={columns}
         rows={rows}
+        pagination={pagination}
         rowKey={(row) => String(row.id)}
         emptyMessage="Aucune reception enregistree."
         loading={loading}

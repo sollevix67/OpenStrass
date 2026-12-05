@@ -1,7 +1,7 @@
 import type { Pool, PoolConnection, ResultSetHeader, RowDataPacket } from 'mysql2/promise'
 import { MAX_STOCK } from '../../src/schemas/inventaire.js'
 import { dateParis } from '../services/documentNumbers.js'
-import { getReceivingNeeds, withSupplyTransaction } from './approvisionnement.js'
+import { getReceivingNeeds, lockSupplierOrder, requireKnownSupplierRemainder, withSupplyTransaction } from './approvisionnement.js'
 import { lockArticleStock } from './articleRepository.js'
 import { RepositoryError } from './simpleRepositories.js'
 
@@ -81,22 +81,13 @@ export class ReceptionFournisseurRepository {
 
   receive(commandeId: number, input: ReceiptInput, actorId: number): Promise<{ receptionId: number }> {
     return withSupplyTransaction(this.pool, async (connection) => {
-      const [orders] = await connection.query<RowDataPacket[]>(
-        'SELECT statut, fournisseur_id, fournisseur_nom, cle_commande FROM commandes_fournisseurs WHERE id = ? FOR UPDATE', [commandeId],
-      )
-      const order = orders[0]
-      if (!order) throw new RepositoryError(404, 'NOT_FOUND', 'Commande fournisseur introuvable.')
+      const order = await lockSupplierOrder(connection, commandeId)
       const existing = await findReplay(connection, commandeId, input)
       if (existing) return existing
       if (order.statut !== 'envoyée' && order.statut !== 'partielle') {
         throw new RepositoryError(409, 'COMMANDE_NON_RECEPTIONNABLE', 'Seule une commande envoyée ou partiellement reçue peut être réceptionnée.')
       }
-      if (order.statut === 'partielle' && order.cle_commande === null) {
-        const [known] = await connection.query<RowDataPacket[]>(
-          'SELECT id FROM receptions WHERE commande_fournisseur_id = ? LIMIT 1', [commandeId],
-        )
-        if (!known.length) throw new RepositoryError(409, 'RELIQUAT_HISTORIQUE_INCONNU', 'Reliquat historique à rapprocher avant toute nouvelle entrée en stock.')
-      }
+      await requireKnownSupplierRemainder(connection, commandeId, order)
       const [lines] = await connection.query<OrderLine[]>(
         'SELECT * FROM commande_four_lines WHERE commande_id = ? ORDER BY ligne', [commandeId],
       )

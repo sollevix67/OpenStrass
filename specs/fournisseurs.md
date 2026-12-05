@@ -52,7 +52,7 @@ colonne triable. Limite de saisie de 14 caractères et clavier numérique mobile
 La validation contrôle le format, sans vérification de clé Luhn ni interrogation
 d'un registre d'entreprises. Aucune contrainte d'unicité supplémentaire.
 
-Les écritures exigent une réponse API (`allowOfflineWrites: false`). Un refus
+Les écritures exigent une confirmation du serveur. Un refus
 ou une panne conserve les champs et la liste, sans création locale annoncée
 comme enregistrée. Les boutons de sauvegarde et d'effacement sont bloqués
 pendant l'enregistrement. Admin et magasinier peuvent écrire ; caissier en

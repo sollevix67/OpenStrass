@@ -71,7 +71,6 @@ export default function ClientsView() {
   const { rows, loading, saving, error, offline, reload, create, update, remove } = useResource<ApiClient>({
     path: '/clients',
     sort: byNom,
-    allowOfflineWrites: false,
   })
 
   const [editingClient, setEditingClient] = useState<ApiClient | null>(null)

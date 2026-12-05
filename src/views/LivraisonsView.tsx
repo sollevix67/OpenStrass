@@ -60,7 +60,6 @@ export default function LivraisonsView() {
   const { dialogProps, confirm } = useConfirm()
   const commandes = useCommandeOptions()
   const { rows, loading, saving, error, offline, reload, create, update, remove } = useResource<ApiLivraison>({
-    allowOfflineWrites: false,
     path: '/livraisons',
     sort: byDateDesc,
   })
@@ -236,7 +235,7 @@ export default function LivraisonsView() {
               valueAsNumber
               options={commandes.map((commande) => ({
                 value: String(commande.id),
-                label: `${commandeLabel(commande.id)} (#${commande.id})`,
+                label: `Commande du ${commande.dateCommande} (#${commande.id})`,
               }))}
               register={register}
               error={form.formState.errors.commandeId?.message}
