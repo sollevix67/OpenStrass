@@ -1201,3 +1201,5 @@ récursif du dossier temporaire de captures simulées des documents. Sur une
 installation existante, sauvegarder puis appliquer
 [0014](database/drizzle/0014_audit_qualite.sql) avec `npm run db:migrate`
 et redémarrer l’API.
+
+Le commit applicatif `523b542` sert de base au [graphe Graphify](graphify-out/graph.html).
