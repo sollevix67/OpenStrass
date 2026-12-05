@@ -1091,3 +1091,67 @@ réussie compte zéro résultat et GitHub compte zéro alerte ouverte.
 
 Graphify indexe le commit applicatif `0d9883b` et cette passation.
 [Graphe Graphify](graphify-out/graph.html)
+
+## Audit qualité du 5 décembre 2026
+
+Revue de `709893d` après lecture de la passation et interrogation de Graphify.
+La lecture couvre l’interface, les flux de vente et de caisse, les achats, le
+stock et l’exploitation. L’hypothèse est un dépôt avec quelques postes utilisés
+en parallèle, une instance Express et plusieurs années de documents.
+
+Le build TypeScript/Vite, Oxlint, `test:errors`, `test:pdf`, la validation des
+ventes et les suites unitaires d’intégrité fiscale et de paramètres passent.
+Le JavaScript initial pèse 656,12 kB minifiés (189,19 kB gzip), avec
+l’avertissement Vite au-delà de 500 kB.
+
+Cinq parcours Chromium avec réponses API simulées confirment le rejet d’une
+écriture après ouverture d’un second onglet, le faux succès d’une suppression
+Stock en 503, le client absent du sélecteur de commandes après création,
+la quantité périmée envoyée lors d’un changement de seuil et la disparition
+d’un client de la liste après une réponse GET tardive.
+
+Le rejeu d’un encaissement après perte de réponse peut enregistrer une seconde
+vente. Une fiche catalogue périmée peut écraser une entrée de stock. Une
+suppression de commande directe supprime aussi ses livraisons par cascade.
+Un retour lié contrôle séparément l’existence de la vente et du client.
+Après abandon d’un reliquat fournisseur, il manque une opération pour libérer
+le besoin à commander. À traiter dans les [ventes](server/middleware/resourceRoutes.ts#L409),
+le [stock](server/repositories/articleRepository.ts#L224), les
+[livraisons](server/db/schema.ts#L641), les [retours](server/middleware/resourceRoutes.ts#L534)
+et l’[approvisionnement](server/repositories/approvisionnement.ts#L62).
+
+L’archivage fiscal utilise `DB_*` même si l’API a démarré sur la base des
+paramètres. Les décodeurs SQL installés ont livré deux jours UTC et deux
+empreintes différents pour un même `DATETIME` proche de minuit à Paris.
+Les deux fichiers d’archive sont écrasés séparément. La facture relit les
+coordonnées du client à chaque génération. [Archivage](scripts/archive-fiscal.ts#L176)
+· [Facture](server/middleware/resourceRoutes.ts#L682)
+
+Avec 10 000 tickets, le dépôt des ventes lance 10 001 lectures SQL pour une
+liste. Les commandes, les retours et les réceptions utilisent le même dépôt.
+Sept onglets derrière une IP commune peuvent consommer le quota par défaut
+avec le seul rafraîchissement du tableau de bord. Les neuf appelants de
+`useResource` désactivent le repli d’écriture locale, qui peut être supprimé.
+[Listes](server/repositories/documentRepositories.ts#L116) · [Sondage](src/hooks/useDashboard.ts#L86)
+· [Hook CRUD](src/hooks/useResource.ts#L114)
+
+Autres cas relevés lors de la lecture. Une réception libre enregistre une fiche
+sans mouvement de stock. Quatre chemins d’emplacement peuvent dépasser la
+limite du champ prérempli dans Catalogue. Le choix d’une date au comptoir peut
+faire afficher une heure fictive sur la facture. Les dates de livraison ne sont
+pas comparées après édition et les dates par défaut de certains écrans suivent
+UTC. Une dénomination à trois décimales peut changer le montant relu après
+clôture. Le retrait des droits d’un caissier peut laisser sa session ouverte.
+
+Sur MariaDB 11.4.5 jetable, les 7 groupes Installation, les 11 groupes
+Ventes/Caisse, 136 contrôles API, 59 contrôles de sécurité, 19 transferts,
+27 groupes Devis et concurrence et les suites d’achats et réceptions passent.
+Les 14 assertions Inventaire passent au premier lancement. Son processus est
+resté en attente après le bilan et a été arrêté. La relance sur une instance
+neuve passe avec un code de sortie 0. Les bases d’essai ont été supprimées et
+les deux instances sont arrêtées. Le contrôle automatique a refusé le nettoyage
+récursif des deux dossiers `openstrass-audit-mariadb-*` sous `%TEMP%`.
+
+Le [graphe Graphify](graphify-out/graph.html) indexe la révision auditée et
+la présente section. La charge réelle en dépôt, les outils Python de design
+et les recettes sur certificat, Cloudflare et Zebra restent hors des essais.

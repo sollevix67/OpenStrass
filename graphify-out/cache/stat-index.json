@@ -1310,13 +1310,13 @@
     "word_count": 280
   },
   "passation.md": {
-    "size": 78584,
-    "mtime_ns": 1796416292019351200,
-    "indexed_at_ns": 1796416309080571900,
+    "size": 82764,
+    "mtime_ns": 1796483913495096100,
+    "indexed_at_ns": 1796483923824057900,
     "hashes": {
-      "passation.md": "a72d9c653fc88a1cc2d99e23fe67150d05e22ab116b539999409e75e9c6dae5f"
+      "passation.md": "e814d50ab25df67f8c8ee0fca6153d16778700656af88b26c06252b6f82ad569"
     },
-    "word_count": 10536
+    "word_count": 11093
   },
   "public/favicon.svg": {
     "size": 294,
