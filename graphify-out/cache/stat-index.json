@@ -1313,13 +1313,13 @@
     "word_count": 279
   },
   "passation.md": {
-    "size": 85660,
-    "mtime_ns": 1796487845640912000,
-    "indexed_at_ns": 1796487849418329800,
+    "size": 87193,
+    "mtime_ns": 1796493669398453700,
+    "indexed_at_ns": 1796493672573269500,
     "hashes": {
-      "passation.md": "0dbb1b036f3d64d939fb757b8934678511b5ec1d9f59473e04a88e1acaef9be0"
+      "passation.md": "edc4dd640e32282577864b654c2200b2d16de19c930c8f26deb503a7cd81887e"
     },
-    "word_count": 11512
+    "word_count": 11735
   },
   "public/favicon.svg": {
     "size": 294,

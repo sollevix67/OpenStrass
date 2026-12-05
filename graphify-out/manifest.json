@@ -1362,10 +1362,10 @@
     "semantic_hash": ""
   },
   "passation.md": {
-    "mtime": 1796487845.640912,
-    "seen": 1796487855.845302,
-    "ast_hash": "d71bfb40cddf42252663f02ce01188c0",
-    "semantic_hash": "d71bfb40cddf42252663f02ce01188c0"
+    "mtime": 1796493669.3984537,
+    "seen": 1796493677.478763,
+    "ast_hash": "8238953878219b51a2d887aade4aaff6",
+    "semantic_hash": "8238953878219b51a2d887aade4aaff6"
   },
   "specs/stock-emplacements-design.md": {
     "mtime": 1795810762.1945765,
@@ -4055,16 +4055,16 @@
     "ast_hash": "0556535ac79e6bda92660773a1fe9452",
     "semantic_hash": ""
   },
-  "package-lock.json": {
-    "mtime": 1796415897.436738,
-    "seen": 1796416314.3389928,
-    "ast_hash": "e0a56133fbd93215964e1f86372b9c0b",
-    "semantic_hash": ""
-  },
   "database/drizzle/0014_audit_qualite.sql": {
     "mtime": 1796487201.0689213,
     "seen": 1796487891.396924,
     "ast_hash": "",
     "semantic_hash": "78ba3dad3bbcb6bdde28b0f4e99e4b29"
+  },
+  "package-lock.json": {
+    "mtime": 1796415897.436738,
+    "seen": 1796416314.3389928,
+    "ast_hash": "e0a56133fbd93215964e1f86372b9c0b",
+    "semantic_hash": ""
   }
 }

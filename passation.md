@@ -1,10 +1,10 @@
 # Passation — OpenStrass
 
-État consolidé le **28 novembre 2026**. Le parcours d’achat des devis convertis
+État consolidé le **5 décembre 2026**. Le parcours d’achat des devis convertis
 couvre le choix du fournisseur, la commande, les réceptions et les attributions.
 Les factures et les devis sont consultables dans l’application.
-La base de développement `autostrass_test` est en 0013. L’API redémarrée et
-l’écran des commandes fournisseurs ont été vérifiés sur cette base.
+La base de développement `autostrass_test` est en 0014. La liste des ventes et
+la génération de facture répondent via Vite sur cette base.
 Les 16 constats de la revue initiale restent corrigés. Les preuves et procédures
 détaillées sont dans les guides liés. L'ancien journal reste disponible
 avec `git show 397ddee:passation.md` (747 lignes, 55 795 octets dans Git).
@@ -17,7 +17,7 @@ SHA-256 documentent l’ancien état. La [revue du 27 novembre](specs/analyse-de
 et ses [correctifs](#reprise-des-cinq-correctifs-du-27-novembre-2026) couvrent cinq autres constats.
 
 1. Vérifier la version des autres installations et y déployer la migration
-   **0013** après sauvegarde, puis redémarrer leur API.
+   **0014** après sauvegarde, puis redémarrer leur API.
    Rapprocher les anciennes ventes
    HT encaissées de leurs justificatifs, sans réécriture ni reset d'empreintes.
 2. Étendre l’approvisionnement aux commandes clients saisies directement et
@@ -163,10 +163,13 @@ Turnstile vérifie jeton, hostname et action via Siteverify.
 
 ## Base et déploiement
 
-Journal Drizzle versionné **0000 à 0013** : `0007` référentiels, `0008` inventaire,
+Journal Drizzle versionné de **0000 à 0014**. `0007` ajoute les référentiels,
+`0008` l’inventaire,
 `0009` SIRET fournisseur, `0010` SIRET client, `0011` TVA/TTC/scellement v2,
 `0012` Devis/suivi approvisionnement et numéros/client/TVA commandes,
 `0013` horaires fournisseurs, traçabilité des achats et entrées en stock.
+`0014` ajoute le rejeu des ventes, fige les coordonnées client et protège les livraisons.
+Cette migration est appliquée sur `autostrass_test` depuis le 5 décembre.
 `0013` appliquée le 28 novembre à `autostrass_test`. Les 14 entrées Drizzle,
 les données antérieures et l’écran fournisseur ont été contrôlés après sauvegarde.
 `0012` appliquée le 21 novembre à `autostrass_test` MariaDB 10.11.14 : trois
@@ -1203,3 +1206,24 @@ installation existante, sauvegarder puis appliquer
 et redémarrer l’API.
 
 Le commit applicatif `523b542` sert de base au [graphe Graphify](graphify-out/graph.html).
+
+## Mise en service de la migration 0014 sur la base de développement
+
+L’erreur 1054 sur `client_snapshot` est apparue sur le code de la revue qualité.
+La passation et Graphify situent cette colonne dans la migration 0014. La
+connexion effective cible `autostrass_test` sur MariaDB 10.11.14. Les quatorze
+entrées Drizzle correspondent au dépôt jusqu’à 0013. Les trois nouvelles
+colonnes sont absentes et la clé de livraison applique encore la cascade.
+
+La liste authentifiée des ventes via Vite reproduit le HTTP 500. Un dump
+transactionnel de 114 658 octets a été vérifié avant migration. Il comprend
+les 40 tables et la vue. Les empreintes des 818 lignes des 39 tables métier,
+dont 56 ventes, concordent de part et d’autre de la sauvegarde.
+Sauvegarde sous `%LOCALAPPDATA%/Autostrass/backups/migrations/0014-2026-12-05T17-58-25.806Z-4076df09/avant-0014.sql`.
+
+La [migration 0014](database/drizzle/0014_audit_qualite.sql) est appliquée sur
+`autostrass_test`. Les 15 entrées Drizzle, les trois colonnes facultatives,
+l’index unique de la clé de rejeu et la contrainte `ON DELETE RESTRICT` sont conformes.
+Les empreintes des 818 lignes métier et de la vue `v_stock` sont identiques
+avant et après l’application. L’API et Vite en cours servent les 56 ventes
+en deux pages de 50 et 6 et renvoient une facture PDF valide, en HTTP 200.
