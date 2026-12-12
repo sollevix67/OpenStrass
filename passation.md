@@ -1227,3 +1227,13 @@ l’index unique de la clé de rejeu et la contrainte `ON DELETE RESTRICT` sont 
 Les empreintes des 818 lignes métier et de la vue `v_stock` sont identiques
 avant et après l’application. L’API et Vite en cours servent les 56 ventes
 en deux pages de 50 et 6 et renvoient une facture PDF valide, en HTTP 200.
+
+## Plugin Codex Superpowers — 12 décembre 2026
+
+Le plugin `superpowers@openai-api-curated` v6.3.0 est installé et activé
+dans `C:\Users\d_t12\.codex\config.toml` (14 skills, sans hooks). Un
+redémarrage de Codex est nécessaire pour charger les skills dans une
+nouvelle session.
+
+Graphify 0.9.129 est actualisé depuis cette révision : 3 941 nœuds,
+8 693 arêtes et 216 communautés.
