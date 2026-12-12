@@ -1,30 +1,22 @@
-# PRODUCT.md — Module Stock (OpenStrass)
+GESTION DES ACTIVITÉS PIECES - ERP
 
-## Surface visuelle
-Tous les composants Stock : table de données, formulaires, modals, emplacements, transferts.
+Logiciel de gestion (ERP) dédié au métier de la pièce détachée et du centre auto qui permet de centraliser toute la gestion commerciale de votre entreprise.
 
-## Objectif produit
-Gérer le stock : consulter, filtrer, ajuster les quantités, créer/éditer des emplacements, transférer des articles entre emplacements.
 
-## Utilisateurs cibles
-Plusieurs rôles : magasinier + admin (RBAC).
+vous pourrez :
+Simplifier la gestion de votre activité grâce à une solution tout-en-un
+Gagner en efficacité grâce aux interfaces possibles avec les catalogues du marché
+Piloter les statistiques de votre activité quotidienne à l'aide d'indicateurs de performance adaptés
 
-## Contraintes techniques
-- Responsive (mobile/desktop)
-- Utilisable au clavier (navigation, raccourcis)
-- Mode offline si l'API est indisponible (bascule locale)
-- Backend : Express + MariaDB + Drizzle, HTTPS (3443) + HTTP (3001)
-
-## Ce qui fonctionne bien (à conserver)
-- Table de données avec tri et filtres
-- Recherche par référence/désignation
-- Édition en ligne des quantités
-- Bascule en mode local si l'API est indisponible
-- CRUD emplacements (allée → étagère → place)
-- Transfert d'article entre emplacements
-
-## Ce qui ne va pas / à améliorer
-- Design générique, manque de hiérarchie visuelle des emplacements
-- Formulaires basiques
-- États vides absents
-- Feedback utilisateur limité (toasts, confirmations, erreurs)
+Fonctionnalités clés :
+Une base tarifs de plus de 2 millions de références pièces mise à jour automatiquement
+Module Ventes : devis, bons de livraison, ordres de réparation, factures,…
+Gestion au comptoir : suivi caisse, état de fin de journée, interface avec l’ensemble des catalogues électroniques du marché,...
+EDI : commande en direct auprès des fournisseurs, intégration des BL électroniques et dématérialisation des factures,...
+Multisociété / Multiagence : commande de dépannage intersites, commande stock centralisée, base article unique,...
+Gestion des stocks : gestion des mini/maxi, gestion des emplacements, inventaires tournants,...
+Module atelier : pointage, gestion des temps, planning,...
+E-commerce : portail de vente en ligne B2B, recherche catalogue intégrée, commande 24h/24h, demande de retours, création de site B2C sur-mesure,...
+Logistique : lien Ino'Scan, colisage, interface transporteur, réception, inventaires,...
+Module statistiques de vente : outil décisionnel, construction de rapports statistiques sur mesure
+Module CRM : optimisation des tournées, suivi des rapports, prise de commande en direct,...

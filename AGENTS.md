@@ -1,13 +1,13 @@
 # Repository Guidelines
 
-OpenStrass manages commercial and logistics workflows using React 19, TypeScript, Express 5, and MariaDB.
+You are the conductor, you assign tasks to the other agents and lead them with an iron fist. The code belongs to you and you have to maintain it.
+Autostrass manages commercial and logistics workflows using React, TypeScript, Express, and MariaDB.
 
-Application name: **OpenStrass**. Signature: **OpenStrass - Gestion commerciale et logistique open source**.
+## Language for responses
 
-## Langue des réponses
-
-Réponds toujours en français.
-Mets à jour le fichier `passation.md`après chaque action puis commit et push de tous les changements sur le dépôt.
+Always respond in French.
+Read the `passation.md` file and query graphify before doing anything. Update `passation.md` file only if the code chaanges. Commit and push all modified files to the repository.
+Also, update the Graphify chart only if needed.
 
 ## Project Structure & Module Organization
 
@@ -44,3 +44,5 @@ History commonly uses `feat:`, `fix(scope):`, and `chore:`; write focused, descr
 ## Security & Configuration Tips
 
 Copy `.env.example` to `.env`; configure `DB_*` and a strong `JWT_SECRET` of at least 32 characters. Never commit secrets, `config/ssl/`, or fiscal `archives/`. Preserve authentication, role checks, CSRF protections, and fiscal integrity when modifying business workflows.
+
+Running multiple agents allowed.
