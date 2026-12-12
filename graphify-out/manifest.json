@@ -1362,9 +1362,9 @@
     "semantic_hash": ""
   },
   "passation.md": {
-    "mtime": 1797065469.8210263,
-    "seen": 1797065483.7763386,
-    "ast_hash": "4ad02d0e369c67f9a807227ee518fbb4",
+    "mtime": 1797065585.9883137,
+    "seen": 1797070587.816529,
+    "ast_hash": "9c0b01f322e58dcc2bdd0447adda1512",
     "semantic_hash": ""
   },
   "specs/stock-emplacements-design.md": {
@@ -1464,9 +1464,9 @@
     "semantic_hash": ""
   },
   "PRODUCT.md": {
-    "mtime": 1795287295.335011,
-    "seen": 1795287907.705576,
-    "ast_hash": "aac76ef4a5e70e129461346165eb015b",
+    "mtime": 1797069938.1315453,
+    "seen": 1797070587.8147805,
+    "ast_hash": "594c7c6a041a3960be8ff34d906636f0",
     "semantic_hash": ""
   },
   "graphify-out/memory/query_20261010_094231_2be91c77_why_does_zod_connect_authenticated_resource_routes.md": {
@@ -1476,9 +1476,9 @@
     "semantic_hash": ""
   },
   "AGENTS.md": {
-    "mtime": 1795287295.3345058,
-    "seen": 1795287907.7055721,
-    "ast_hash": "b23c8125cea131f9a93bd0fd85bef38d",
+    "mtime": 1797070304.6121097,
+    "seen": 1797070587.8147764,
+    "ast_hash": "0098b99a4b4170da8a1079d59479d2e5",
     "semantic_hash": ""
   },
   "scripts/lib/test-environment.ts": {
