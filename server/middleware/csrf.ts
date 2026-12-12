@@ -26,18 +26,16 @@
 import type { NextFunction, Request, Response } from 'express'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { getSettings } from '../services/settingsStore.js'
+import { CSRF_TOKEN_BYTES, CSRF_COOKIE_MAX_AGE_MS } from '../constants.js'
 
 const CSRF_COOKIE = 'autostrass_csrf'
-
-/** Longueur du jeton en octets : 32 entiers, 64 caracteres hexadecimaux. */
-const TOKEN_BYTES = 32
 
 /** Requetes qui ne modifient rien et ne necesitan donc pas de jeton. */
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
 
 /** Genere un jeton CSRF aleatoire. */
 export function generateCsrfToken(): string {
-  return randomBytes(TOKEN_BYTES).toString('hex')
+  return randomBytes(CSRF_TOKEN_BYTES).toString('hex')
 }
 
 /**
@@ -82,7 +80,7 @@ export function issueCsrfCookie(response: Response, secure: boolean): string {
     sameSite: 'strict',
     secure,
     path: '/',
-    maxAge: 12 * 60 * 60 * 1000,
+    maxAge: CSRF_COOKIE_MAX_AGE_MS,
   })
   return token
 }
@@ -90,7 +88,7 @@ export function issueCsrfCookie(response: Response, secure: boolean): string {
 /** La restauration d’une session conserve le jeton des autres onglets. */
 export function restoreCsrfCookie(request: Request, response: Response, secure: boolean): string {
   const token = readCookie(request, CSRF_COOKIE)
-  if (token?.length === TOKEN_BYTES * 2 && /^[a-f0-9]+$/.test(token)) return token
+  if (token?.length === CSRF_TOKEN_BYTES * 2 && /^[a-f0-9]+$/.test(token)) return token
   return issueCsrfCookie(response, secure)
 }
 

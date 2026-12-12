@@ -18,8 +18,7 @@ import { issueCsrfCookie, restoreCsrfCookie, rateLimit, CSRF_COOKIE_NAME } from 
 import { getSettings } from '../services/settingsStore.js'
 import { verifyTurnstile } from '../services/turnstile.js'
 
-/** Duree du cookie de session, alignee sur la duree du jeton (12 h). */
-const COOKIE_MAX_AGE_MS = 12 * 60 * 60 * 1000
+import { SESSION_COOKIE_MAX_AGE_MS, TEST_PROBE_LIMITS } from '../constants.js'
 
 /** `secure` n'est actif qu'en production : en local on sert du HTTP. */
 const useSecureCookies = process.env.NODE_ENV === 'production'
@@ -34,7 +33,7 @@ const cookieOptions = {
   sameSite: 'lax' as const,
   secure: useSecureCookies,
   path: '/',
-  maxAge: COOKIE_MAX_AGE_MS,
+  maxAge: SESSION_COOKIE_MAX_AGE_MS,
 }
 
 export function createAuthRouter(): Router {
@@ -80,7 +79,7 @@ export function createAuthRouter(): Router {
       '/rate-limit-probe',
       // `limit: 5, blockMs: 60s` : assez pour saturer en 8 appels, assez
       // court pour ne pas gener la reprise de poste apres un redemarrage.
-      rateLimit({ limit: 5, windowMs: 60_000, blockMs: 60_000 }),
+      rateLimit(TEST_PROBE_LIMITS),
       handler(async (_request, response) => {
         // 500 volontaire : le compteur ne compte que les ECHECS, cette sonde
         // doit donc « echouer » pour etre comptee.

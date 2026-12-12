@@ -26,6 +26,7 @@ import { createDevisRouter } from './middleware/devisRoutes.js'
 import { createCommandeFournisseurRouter } from './middleware/commandeFournisseurRoutes.js'
 import { createHorairesFournisseurRouter } from './middleware/horairesFournisseurRoutes.js'
 import { createReceptionFournisseurRouter } from './middleware/receptionFournisseurRoutes.js'
+import { TEST_API_LIMITS, STATIC_FILES_LIMITS } from './constants.js'
 
 const app = express()
 const port = Number(process.env.PORT ?? 3001)
@@ -41,10 +42,10 @@ app.use(securityHeaders)
 // Quota API par IP appliqué avant les routes et leurs contrôles d'authentification.
 // Les suites d'intégration dépassent 100 appels sur leur API jetable.
 // Seul NODE_ENV=test relève ce plafond global ; les limites d'auth restent actives.
-const apiTestLimit = process.env.NODE_ENV === 'test' ? 1000 : undefined
 app.use('/api', rateLimit(() => {
   const { maxRequests, windowSeconds } = getSettings().api
-  return { maxRequests: apiTestLimit ?? maxRequests, windowSeconds }
+  const testLimit = process.env.NODE_ENV === 'test' ? TEST_API_LIMITS.maxRequests : undefined
+  return { maxRequests: testLimit ?? maxRequests, windowSeconds }
 }))
 
 /**
@@ -139,7 +140,8 @@ app.get('/api/dashboard', async (_request: Request, response: Response) => {
         time: new Date(movement.created_at).toISOString(),
       })),
     })
-  } catch {
+  } catch (error) {
+    console.error('[api] GET /api/dashboard', error)
     response.status(503).json({ error: 'DATABASE_UNAVAILABLE', message: 'Impossible de lire le dashboard depuis MariaDB.' })
   }
 })
@@ -151,7 +153,8 @@ app.get('/api/articles', async (_request: Request, response: Response) => {
   if (!repository) return
   try {
     response.json(await repository.list())
-  } catch {
+  } catch (error) {
+    console.error('[api] GET /api/articles', error)
     response.status(503).json({ error: 'DATABASE_UNAVAILABLE', message: 'Impossible de lire le catalogue.' })
   }
 })
@@ -162,7 +165,8 @@ app.get('/api/stock', async (_request: Request, response: Response) => {
   if (!repository) return
   try {
     response.json(await repository.list())
-  } catch {
+  } catch (error) {
+    console.error('[api] GET /api/stock', error)
     response.status(503).json({ error: 'DATABASE_UNAVAILABLE', message: 'Impossible de lire le stock.' })
   }
 })
@@ -252,7 +256,8 @@ app.get('/api/emplacements', requireAuth, async (_request: Request, response: Re
       quantite: Number(row.quantite ?? 0),
       nombreReferences: Number(row.nombre_references),
     })))
-  } catch {
+  } catch (error) {
+    console.error('[api] GET /api/emplacements', error)
     response.status(503).json({ error: 'DATABASE_UNAVAILABLE', message: 'Impossible de lire les emplacements.' })
   }
 })
@@ -292,7 +297,8 @@ app.post('/api/emplacements', requireAuth, requireCsrf, requireRole('magasinier'
         response.status(400).json({ error: 'INVALID_HIERARCHY', message: 'Une place doit dependre d une etagere.' })
         return
       }
-    } catch {
+    } catch (error) {
+      console.error('[api] POST /api/emplacements - parent check', error)
       response.status(503).json({ error: 'DATABASE_UNAVAILABLE', message: 'Impossible de verifier l emplacement parent.' })
       return
     }
@@ -656,7 +662,8 @@ app.get('/api/articles/:reference', async (request: Request, response: Response)
       return
     }
     response.json(found)
-  } catch {
+  } catch (error) {
+    console.error('[api] GET /api/articles/:reference', error)
     response.status(503).json({ error: 'DATABASE_UNAVAILABLE', message: 'Impossible de lire cet article.' })
   }
 })
@@ -756,7 +763,8 @@ app.delete('/api/articles/:reference', requireAuth, requireCsrf, requireRole('ma
       return
     }
     response.status(204).end()
-  } catch {
+  } catch (error) {
+    console.error('[api] DELETE /api/articles/:reference', error)
     response.status(500).json({ error: 'INTERNAL_ERROR', message: 'Echec de la suppression.' })
   }
 })
@@ -786,7 +794,7 @@ if (existsSync(join(frontendPath, 'index.html'))) {
   app.get(
     '/{*path}',
     (request, _response, next) => next(request.path.startsWith('/api') ? 'route' : undefined),
-    rateLimit(() => ({ maxRequests: 100, windowSeconds: 900 })),
+    rateLimit(() => ({ maxRequests: STATIC_FILES_LIMITS.maxRequests, windowSeconds: STATIC_FILES_LIMITS.windowSeconds })),
     (_request, response) => response.sendFile(join(frontendPath, 'index.html')),
   )
 }

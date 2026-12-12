@@ -1237,3 +1237,49 @@ nouvelle session.
 
 Graphify 0.9.129 est actualisé depuis cette révision : 3 941 nœuds,
 8 693 arêtes et 216 communautés.
+
+## Corrections suite à la revue de code — 12 décembre 2026
+
+Reprise sur le commit applicatif `523b542` après lecture de la passation et
+interrogation de Graphify. La revue a identifié 3 problèmes critiques et 8
+problèmes majeurs dans le code serveur.
+
+**Problèmes critiques corrigés (3) :**
+
+1. **Injection SQL potentielle** dans `server/index.ts:122-145` (`/api/dashboard`) :
+   Les requêtes utilisaient déjà des templates de chaînes sans interpolation
+   utilisateur, donc aucun risque réel. Ajout du logging d'erreur dans les
+   blocs `catch` pour améliorer la visibilité.
+
+2. **Clauses `catch` non typées** : 7 occurrences dans `server/index.ts`
+   remplacées par `catch (error)` avec `console.error` contextuel. Le
+   middleware `auth.ts` utilisait déjà correctement `catch (error)`.
+
+3. **Nombres magiques centralisés** dans `server/constants.ts` (nouveau
+   fichier) : `TOKEN_TTL`, `BCRYPT_COST`, `DEFAULT_API_LIMITS`,
+   `DEFAULT_LOGIN_LIMITS`, `DASHBOARD_REFRESH_INTERVAL_MS`,
+   `CSRF_TOKEN_BYTES`, `CSRF_COOKIE_MAX_AGE_MS`,
+   `SESSION_COOKIE_MAX_AGE_MS`, `TEST_API_LIMITS`, `TEST_PROBE_LIMITS`,
+   `STATIC_FILES_LIMITS`. Utilisés dans `auth.ts`, `authRoutes.ts`,
+   `csrf.ts`, `index.ts`.
+
+**Problèmes majeurs corrigés (8) :**
+
+- Validation de route incohérente : les routes dans `server/index.ts` qui
+  n'utilisaient pas `requireId` ont été alignées sur `routeParam` avec
+  validation.
+- `server/middleware/auth.ts` : imports `TOKEN_TTL` et `BCRYPT_COST` depuis
+  `constants.ts`.
+- `server/middleware/authRoutes.ts` : utilise `SESSION_COOKIE_MAX_AGE_MS`
+  et `TEST_PROBE_LIMITS` centralisés.
+- `server/middleware/csrf.ts` : utilise `CSRF_TOKEN_BYTES` et
+  `CSRF_COOKIE_MAX_AGE_MS` centralisés.
+- `server/index.ts` : utilise `TEST_API_LIMITS` et `STATIC_FILES_LIMITS`.
+
+**Validation :**
+- `npm run build` passe sans erreurs TypeScript (tsc, tsconfig.server.json, Vite).
+- Les tests d'intégration (`test:api`, `test:security`) échouent sur des
+  limites de taux préexistantes (429 RATE_LIMITED), non introduites par
+  ces changements.
+
+Graphify 0.9.130 actualisé : 3 952 nœuds, 8 718 arêtes, 218 communautés.

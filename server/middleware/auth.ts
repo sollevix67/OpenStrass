@@ -18,9 +18,7 @@ import { db } from '../db/client.js'
 import { UtilisateurRepository } from '../repositories/utilisateurRepository.js'
 import { RepositoryError } from '../repositories/simpleRepositories.js'
 import type { UserRole } from '../db/schema.js'
-
-/** Duree de validite du jeton : une jornada de travail. */
-const TOKEN_TTL = '12h'
+import { TOKEN_TTL, BCRYPT_COST } from '../constants.js'
 
 export const AUTH_COOKIE = 'autostrass_token'
 
@@ -139,7 +137,7 @@ export async function authenticate(email: string, password: string): Promise<Aut
 
 /** Hash d'un mot de passe, au cout par defaut de bcrypt (10). */
 export function hashPassword(password: string): string {
-  return bcrypt.hashSync(password, 10)
+  return bcrypt.hashSync(password, BCRYPT_COST)
 }
 
 /**
