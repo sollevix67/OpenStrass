@@ -56,6 +56,7 @@ import {
 import { ClientRepository, FournisseurRepository, VehiculeRepository } from '../repositories/referentielRepositories.js'
 import { createVenteRepository, readClientSnapshot } from '../repositories/documentRepositories.js'
 import { generateVentePdf } from '../services/pdfInvoice.js'
+import { generateLivraisonPdf } from '../services/pdfLivraison.js'
 import { UtilisateurRepository } from '../repositories/utilisateurRepository.js'
 import { LivraisonRepository } from '../repositories/livraisonRepository.js'
 import { CashRegisterRepository } from '../repositories/cashRegisterRepository.js'
@@ -538,6 +539,94 @@ export function createApiRouter(): Router {
     patchSchema: livraisonPatchSchema,
     rolesWrite: CAISSE_WRITE,
   })
+
+    // Génération PDF du bon de livraison
+    livraisonsRouter.get(
+      '/:id/pdf',
+      handler(async (request, response) => {
+        const client = requireDb(response)
+        if (!client) return
+        const id = requireId(request, response)
+        if (id === null) return
+
+        const repo = new LivraisonRepository(client)
+        const livraison = await repo.findById(id)
+        if (!livraison) {
+          response.status(404).json({ error: 'NOT_FOUND', message: 'Livraison introuvable.' })
+          return
+        }
+
+            const lines = await repo.listLines(id)
+            let totalHT = 0
+            let totalTVA = 0
+                        const lignesPourPdf = lines.map((line) => {
+              const montantHT = line.quantite * line.prixUnitaire
+              const tva = line.tauxTva != null ? Math.round(montantHT * 100 * (line.tauxTva / 100)) / 100 : null
+              totalHT += montantHT
+              if (tva != null) totalTVA += tva
+              return {
+                ligne: line.ligne,
+                reference: line.reference,
+                designation: line.designation,
+                quantite: line.quantite,
+                prixUnitaire: line.prixUnitaire,
+                tauxTva: line.tauxTva,
+                montantHT,
+                montantTTC: tva != null ? montantHT + tva : null,
+              }
+            })
+
+                    // Get author name from auteurId
+                    let auteurNom = null
+                    if (livraison.auteurId != null) {
+                      const [userRow] = await client
+                        .select({ nom: schema.users.nom })
+                        .from(schema.users)
+                        .where(eq(schema.users.id, livraison.auteurId))
+                      auteurNom = userRow?.nom ?? null
+                    }
+
+        const pdfBuffer = await generateLivraisonPdf(
+          {
+            id: livraison.id,
+            numero: livraison.numero,
+                        dateExpedition: livraison.dateExpedition,
+            dateLivraisonPrevue: livraison.dateLivraisonPrevue ?? '',
+                        auteur: auteurNom,
+            statut: livraison.statut ?? '',
+            tracking: livraison.tracking ?? null,
+                        clientSnapshot: (livraison.clientSnapshot as {
+                          numeroClient: string | null
+                          nom: string
+                          prenom: string
+                          adresse: string
+                          codePostal: string
+                          ville: string
+                          email?: string | null
+                          telephone?: string | null
+                          siret?: string | null
+                          reference?: string | null
+                        } | null) ?? null,
+            adresseLivraisonSnapshot: livraison.adresseLivraisonSnapshot,
+                        lignes: lignesPourPdf,
+                        totalHT,
+                        totalTVA,
+                        totalTTC: totalHT + totalTVA,
+            modeLivraison: livraison.modeLivraison,
+            reference: livraison.reference,
+            vehicule: livraison.vehicule,
+            observations: livraison.observations,
+            validite: livraison.validite,
+            conditionsRetour: livraison.conditionsRetour,
+          },
+          getSettings().documentsPdf,
+        )
+        response.setHeader('Content-Type', 'application/pdf')
+        response.setHeader('Content-Disposition', `attachment; filename="bon-livraison-${livraison.numero}.pdf"`)
+        response.setHeader('Cache-Control', 'no-store')
+        response.send(pdfBuffer)
+      }),
+    )
 
   // --- Retours -----------------------------------------------------------
   documentRoutes({

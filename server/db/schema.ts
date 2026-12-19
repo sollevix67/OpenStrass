@@ -647,6 +647,7 @@ export const livraisons = mysqlTable(
   'livraisons',
   {
     id: int('id', { unsigned: true }).primaryKey().autoincrement(),
+    numero: documentNumber('numero').notNull().unique(),
     commande_id: int('commande_id', { unsigned: true }).notNull(),
     transporteur: varchar('transporteur', { length: 128 }).notNull(),
     date_expedition: date('date_expedition', { mode: 'string' }).notNull(),
@@ -654,15 +655,40 @@ export const livraisons = mysqlTable(
     adresse_livraison: varchar('adresse_livraison', { length: 255 }).notNull(),
     statut: varchar('statut', { length: 32, enum: DELIVERY_STATUSES }).notNull().default('en attente'),
     tracking: varchar('tracking', { length: 64 }),
+    auteur_id: int('auteur_id', { unsigned: true }).references(() => users.id, { onDelete: 'restrict' }),
+    date_emission: timestamp('date_emission', { mode: 'date' }),
+    client_snapshot: json('client_snapshot'),
+    adresse_livraison_snapshot: varchar('adresse_livraison_snapshot', { length: 255 }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (table) => [
     index('idx_livraisons_commande').on(table.commande_id),
+    index('idx_livraisons_numero').on(table.numero),
     foreignKey({ name: 'fk_livraisons_commande', columns: [table.commande_id], foreignColumns: [commandes.id] })
       .onDelete('restrict'),
   ],
 )
+
+    export const livraisonLines = mysqlTable(
+      'livraison_lines',
+      {
+        livraison_id: int('livraison_id', { unsigned: true })
+          .notNull()
+          .references(() => livraisons.id, { onDelete: 'cascade' }),
+        ligne: int('ligne').notNull().default(1),
+        reference: varchar('reference', { length: 64 }).notNull(),
+        designation: varchar('designation', { length: 255 }).notNull(),
+        quantite: int('quantite').notNull(),
+        prix_unitaire: decimal('prix_unitaire', { precision: 12, scale: 2 }).notNull().default('0.00'),
+        taux_tva: decimal('taux_tva', { precision: 5, scale: 2 }),
+        commande_ligne: int('commande_ligne'),
+      },
+      (table) => [
+        primaryKey({ columns: [table.livraison_id, table.ligne] }),
+        index('idx_livraison_lines_reference').on(table.reference),
+      ],
+    )
 
 // ---------------------------------------------------------------------------
 // Retours
@@ -761,8 +787,14 @@ export const commandeLinesRelations = relations(commandeLines, ({ one }) => ({
   commande: one(commandes, { fields: [commandeLines.commande_id], references: [commandes.id] }),
 }))
 
-export const livraisonsRelations = relations(livraisons, ({ one }) => ({
+export const livraisonsRelations = relations(livraisons, ({ one, many }) => ({
   commande: one(commandes, { fields: [livraisons.commande_id], references: [commandes.id] }),
+  auteur: one(users, { fields: [livraisons.auteur_id], references: [users.id] }),
+  lignes: many(livraisonLines),
+}))
+
+export const livraisonLinesRelations = relations(livraisonLines, ({ one }) => ({
+  livraison: one(livraisons, { fields: [livraisonLines.livraison_id], references: [livraisons.id] }),
 }))
 
 export const retoursRelations = relations(retours, ({ one, many }) => ({

@@ -324,6 +324,7 @@ export type ApiDevisConversion = {
 /** Livraison renvoyee par `GET /api/livraisons`. */
 export type ApiLivraison = {
   id: number
+  numero: string
   commandeId: number
   transporteur: string
   dateExpedition: string
@@ -331,8 +332,24 @@ export type ApiLivraison = {
   adresseLivraison: string
   statut: 'en transit' | 'livrée' | 'en attente'
   tracking: string | null
+  auteurId: number | null
+  dateEmission: string | null
+  clientSnapshot: unknown | null
+  adresseLivraisonSnapshot: string | null
   createdAt: string
   updatedAt: string
+}
+
+/** Ligne de livraison renvoyee par `GET /api/livraisons/:id/lignes`. */
+export type ApiLivraisonLigne = {
+  livraisonId: number
+  ligne: number
+  reference: string
+  designation: string
+  quantite: number
+  prixUnitaire: number
+  tauxTva: number | null
+  commandeLigne: number | null
 }
 
 /** Article renvoye par `GET /api/articles`. */
