@@ -60,7 +60,7 @@ passation ; avant livraison, actualiser Graphify, committer et pousser.
 | Devis | Numéro D, création/édition, PDF, partage volontaire email/WhatsApp, conversion C atomique et besoins courants | Recette messageries/PDA sur appareils ciblés |
 | Fournisseurs/réceptions | Fournisseur et mode par besoin, horaires, achats groupés, prix d’achat, réceptions partielles, stock et attribution au client | Approvisionnement des commandes directes et rapprochement des anciens reliquats inconnus |
 | Commandes clients | Création, lignes, statuts, numéros C et TVA/client figés ; commandes issues d'un devis protégées | Bon PDF et approvisionnement des commandes directes |
-| Livraisons | CRUD lié aux commandes, dates, transporteur, adresse/statut ; modèle PDF documenté | Bons automatiques, numérotation, tournées et secteurs ; [modèle BL](specs/bon-livraison-modele.md) |
+| Livraisons | CRUD lié aux commandes, dates, transporteur, adresse/statut ; modèle PDF documenté ; **PDF bon de livraison généré** | Bons automatiques, numérotation, tournées et secteurs ; [modèle BL](specs/bon-livraison-modele.md) |
 | Retours | Création et lignes, montant recalculé | Avoirs numérotés/PDF, remise en stock, motifs et bons de refus |
 | Clients | CRUD, numéro personnalisable, SIRET professionnel, secteur facultatif | Autocomplétion adresse/SIREN/SIRET, documents/paiements, limites et tournées |
 | Véhicules | CRUD et statut | Kilométrage, entretien, carburant et coût/km |
@@ -123,7 +123,7 @@ suivantes, sans modifier les sessions existantes ni la clôture.
 Guides : [ouverture](specs/caisse-ouverture.md), [clôture](specs/caisse-cloture.md).
 La facture `GET /api/ventes/:id/facture` et le devis `GET /api/devis/:id/pdf`
 existent. Les PDF refusent les URL et limitent les fichiers locaux aux quatre
-polices Roboto de pdfmake. Bons de commande/livraison et avoirs PDF restent à créer.
+polices Roboto de pdfmake. **Bon de livraison PDF créé** ; bons de commande et avoirs PDF restent à créer.
 En-tête, logo, coordonnées et pied commun configurables par l'admin ; les routes
 injectent les paramètres à chaque génération, sans réécriture métier. Les logos
 validés sont embarqués ; [guide](specs/documents-pdf-personnalisation.md).
@@ -1283,3 +1283,23 @@ problèmes majeurs dans le code serveur.
   ces changements.
 
 Graphify 0.9.130 actualisé : 3 952 nœuds, 8 718 arêtes, 218 communautés.
+
+## Génération PDF bon de livraison — 5 décembre 2026
+
+Demande utilisateur : finaliser la génération de PDF pour les bons de livraison.
+Passation et Graphify relus ; suivi du modèle `pdfCommercial.ts` pour créer le
+service `pdfLivraison.ts`.
+
+Création de `server/services/pdfLivraison.ts` avec `generateLivraisonPdf()`.
+Corrections TypeScript dans `server/repositories/livraisonRepository.ts` :
+- Ligne 149 : `generateDocumentNumber('D', new Date())` corrigé en
+  `generateDocumentNumber('D', toDateString(new Date()))` (la fonction attend une
+  chaîne `YYYY-MM-DD`, pas un objet `Date`).
+- Suppression du cast `as typeof schema.livraisonLines.$inferInsert` incompatible
+  avec MySQL dans `addLine()`.
+
+**Validation :**
+- `npm run build` : compilation TypeScript réussie (tsc, tsconfig.server.json, Vite).
+- `npm run lint` : Oxlint sans erreur.
+
+Graphify actualisé sans appel LLM ; livraison par commit et push sur `origin/main`.
