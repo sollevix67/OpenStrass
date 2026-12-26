@@ -55,7 +55,7 @@
     "express": "^5.3.0",
     "jose": "^6.2.12",
     "jpeg-js": "^0.4.4",
-    "mysql2": "^3.24.4",
+    "mysql2": "^3.27.0",
     "pdfjs-dist": "^6.5.438",
     "pdfmake": "^0.3.11",
     "rate-limiter-flexible": "^11.6.2",
